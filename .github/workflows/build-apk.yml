@@ -7,6 +7,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch: {}
 
+permissions:
+  contents: write   # necesario para poder publicar la release con el APK
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -34,8 +37,21 @@ jobs:
       - name: Compilar APK de depuración (instalable directamente)
         run: ./gradlew assembleDebug --no-daemon
 
-      - name: Publicar el APK como artefacto descargable
-        uses: actions/upload-artifact@v4
+      # Se publica como "release" (no como artefacto de Actions) porque los
+      # artefactos de Actions se sirven desde Azure Blob Storage, que algunas
+      # redes corporativas/restringidas bloquean; los archivos de una release
+      # se sirven desde GitHub directamente y son más fáciles de descargar
+      # desde cualquier sitio.
+      - name: Publicar el APK como release descargable
+        uses: softprops/action-gh-release@v2
         with:
-          name: SuperBarato-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          tag_name: apk-debug
+          name: "APK de depuración (última compilación automática)"
+          body: |
+            APK generado automáticamente por GitHub Actions a partir del
+            commit ${{ github.sha }}. Instálelo activando "orígenes
+            desconocidos" en su móvil Android.
+          files: app/build/outputs/apk/debug/app-debug.apk
+          prerelease: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
