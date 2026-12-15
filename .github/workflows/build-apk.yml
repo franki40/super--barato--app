@@ -1,0 +1,36 @@
+name: Compilar APK de SuperBarato
+
+# Se ejecuta automáticamente al subir cambios a main/master, y también se
+# puede lanzar a mano desde la pestaña "Actions" de GitHub ("Run workflow").
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Instalar el SDK de Android
+        uses: android-actions/setup-android@v3
+
+      - name: Dar permisos de ejecución a gradlew
+        run: chmod +x ./gradlew
+
+      - name: Compilar APK de depuración (instalable directamente)
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Publicar el APK como artefacto descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: SuperBarato-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
