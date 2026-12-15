@@ -20,8 +20,13 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Instalar el SDK de Android
-        uses: android-actions/setup-android@v3
+      # Los runners de GitHub (ubuntu-latest) ya traen el SDK de Android
+      # preinstalado con ANDROID_HOME configurado, así que no hace falta
+      # instalarlo aparte. Solo nos aseguramos de que las licencias de los
+      # paquetes que Gradle vaya a descargar (plataforma, build-tools) estén
+      # aceptadas, para que no se quede esperando una confirmación interactiva.
+      - name: Aceptar licencias del SDK de Android
+        run: yes | sdkmanager --licenses > /dev/null || true
 
       - name: Dar permisos de ejecución a gradlew
         run: chmod +x ./gradlew
