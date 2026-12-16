@@ -1,0 +1,44 @@
+import datetime as dt
+from typing import Optional
+
+from pydantic import BaseModel
+
+
+class CheapestResult(BaseModel):
+    product_name: str
+    brand: Optional[str] = None
+    unit_size: Optional[str] = None
+    price: float
+    supermarket: str
+    url: Optional[str] = None
+    image_url: Optional[str] = None
+    last_updated: dt.datetime
+
+    model_config = {"from_attributes": True}
+
+
+class CheapestResponse(BaseModel):
+    query: str
+    cheapest: Optional[CheapestResult] = None
+    matches_found: int
+    message: Optional[str] = None
+
+
+class SupermarketStatus(BaseModel):
+    code: str
+    name: str
+    last_run_at: Optional[dt.datetime] = None
+    last_success_at: Optional[dt.datetime] = None
+    last_products_found: int = 0
+    consecutive_failures: int = 0
+    likely_site_changed: bool = False
+    last_error: Optional[str] = None
+
+    model_config = {"from_attributes": True}
+
+
+class HealthResponse(BaseModel):
+    status: str
+    last_scrape_run: Optional[dt.datetime] = None
+    supermarkets_loaded: list[str]
+    supermarket_status: list[SupermarketStatus] = []
