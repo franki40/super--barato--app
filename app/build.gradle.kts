@@ -14,19 +14,23 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        // URL base del backend. Cámbiela por la de su servidor desplegado.
-        // 10.0.2.2 apunta al "localhost" de su ordenador desde el emulador Android.
-        buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8000/\"")
+        // URL base del backend, ya desplegado en Render.
+        buildConfigField("String", "API_BASE_URL", "\"https://superbarato-api.onrender.com/\"")
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            buildConfigField("String", "API_BASE_URL", "\"https://api.tu-dominio.com/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://superbarato-api.onrender.com/\"")
         }
         debug {
-            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8000/\"")
+            // El flujo de CI (.github/workflows/build-apk.yml) compila esta
+            // variante para distribuir directamente a un móvil real, así que
+            // también apunta al backend real en vez de al emulador.
+            // Si quiere probar en un emulador contra un backend en su propio
+            // ordenador, cambie esto temporalmente a "http://10.0.2.2:8000/".
+            buildConfigField("String", "API_BASE_URL", "\"https://superbarato-api.onrender.com/\"")
         }
     }
 
