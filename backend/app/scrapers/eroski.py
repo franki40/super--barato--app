@@ -21,9 +21,9 @@ class EroskiScraper(BaseScraper):
         try:
             resp = self._client.get(_SEARCH_URL, params={"text": query})
             resp.raise_for_status()
-        except Exception:
+        except Exception as exc:
             logger.exception("Fallo al consultar Eroski para %r", query)
-            return []
+            raise RuntimeError(f"fallo de red/HTTP consultando Eroski: {exc!r}") from exc
 
         soup = BeautifulSoup(resp.text, "lxml")
         results: list[ScrapedProduct] = []

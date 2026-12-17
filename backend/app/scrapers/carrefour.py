@@ -31,9 +31,9 @@ class CarrefourScraper(BaseScraper):
         try:
             resp = self._client.get(_SEARCH_URL, params={"q": query})
             resp.raise_for_status()
-        except Exception:
+        except Exception as exc:
             logger.exception("Fallo al consultar Carrefour para %r", query)
-            return []
+            raise RuntimeError(f"fallo de red/HTTP consultando Carrefour: {exc!r}") from exc
 
         soup = BeautifulSoup(resp.text, "lxml")
         results: list[ScrapedProduct] = []
