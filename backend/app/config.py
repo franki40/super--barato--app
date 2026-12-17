@@ -43,5 +43,10 @@ class Settings(BaseSettings):
     # la app Android o probar la API sin depender de las webs reales.
     use_sample_data: bool = False
 
+    # Clave para poder forzar un re-escaneo manual vía POST /api/v1/admin/rescrape
+    # sin esperar al siguiente ciclo programado. Cámbiela en producción; si se
+    # deja vacía, ese endpoint queda desactivado.
+    admin_api_key: str = ""
+
 
 settings = Settings()

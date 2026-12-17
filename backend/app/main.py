@@ -1,7 +1,7 @@
 import logging
 import threading
 
-from fastapi import FastAPI, Depends, Query
+from fastapi import FastAPI, Depends, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -44,6 +44,24 @@ def on_startup() -> None:
 @app.on_event("shutdown")
 def on_shutdown() -> None:
     shutdown_scheduler()
+
+
+@app.post("/api/v1/admin/rescrape")
+def force_rescrape(key: str = Query(..., description="ADMIN_API_KEY configurada en el servidor")):
+    """
+    Lanza un re-escaneo inmediato de todos los supermercados, sin esperar al
+    ciclo programado (por defecto cada 3h). Pensado para probar un cambio en
+    un scraper sin tener que reiniciar el servidor. Requiere ADMIN_API_KEY
+    configurada como variable de entorno; si no está configurada, el
+    endpoint devuelve 404 como si no existiera.
+    """
+    if not settings.admin_api_key:
+        raise HTTPException(status_code=404, detail="Not found")
+    if key != settings.admin_api_key:
+        raise HTTPException(status_code=403, detail="Clave incorrecta")
+
+    threading.Thread(target=run_full_scrape, daemon=True).start()
+    return {"status": "re-escaneo lanzado en segundo plano"}
 
 
 @app.get("/api/v1/health", response_model=HealthResponse)
