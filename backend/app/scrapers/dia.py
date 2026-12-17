@@ -6,7 +6,7 @@ import re
 
 from bs4 import BeautifulSoup
 
-from app.scrapers.base import BaseScraper, ScrapedProduct
+from app.scrapers.base import BaseScraper, ScrapedProduct, diagnose_empty_result
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +56,9 @@ class DiaScraper(BaseScraper):
             except Exception:
                 logger.exception("Tarjeta de producto de Dia con formato inesperado")
                 continue
+
+        if not results:
+            raise RuntimeError(diagnose_empty_result(resp))
         return results
 
 

@@ -59,3 +59,26 @@ class BaseScraper(abc.ABC):
     def search(self, query: str) -> list[ScrapedProduct]:
         """Devuelve los productos encontrados para `query` en este supermercado."""
         raise NotImplementedError
+
+
+def diagnose_empty_result(resp: "httpx.Response") -> str:
+    """
+    Construye un mensaje de diagnóstico cuando un scraper basado en HTML no
+    encuentra ninguna tarjeta de producto. En vez de devolver [] en
+    silencio (indistinguible de "no hay selectores que ajustar"), esto se
+    lanza como excepción para que quede registrado en ScraperStatus.last_error
+    y se pueda ver por qué: ¿bloqueo (403/429), redirección a una
+    verificación anti-bot, o solo que cambiaron las clases CSS?
+    """
+    text = resp.text
+    snippet = text[:300].replace("\n", " ").replace("\r", " ")
+    looks_like_challenge = any(
+        marker in text.lower()
+        for marker in ("cloudflare", "captcha", "are you human", "challenge-platform", "cf-browser-verification")
+    )
+    return (
+        f"0 tarjetas de producto encontradas. HTTP {resp.status_code}, "
+        f"URL final {resp.url}, {len(text)} bytes de HTML, "
+        f"¿parece verificación anti-bot? {looks_like_challenge}. "
+        f"Primeros 300 caracteres: {snippet!r}"
+    )
