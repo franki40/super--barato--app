@@ -42,7 +42,21 @@ def run_full_scrape() -> None:
     db = SessionLocal()
     try:
         for scraper_cls in ALL_SCRAPERS:
-            _run_one_scraper(db, scraper_cls)
+            # Cada supermercado está aislado: si uno falla con una excepción
+            # que no se esperaba (o incluso se queda colgado más allá de lo
+            # razonable), NO debe impedir que se sigan actualizando los
+            # demás. Esto fue justamente lo que ocurrió el 17/12/2026: un
+            # fallo no capturado en un scraper dejó el ciclo entero a medias,
+            # sin que ni siquiera Mercadona (que sí funcionaba) se volviera
+            # a actualizar.
+            try:
+                _run_one_scraper(db, scraper_cls)
+            except Exception:
+                logger.exception(
+                    "Fallo no controlado en el scraper de %s; se continúa "
+                    "con el resto de supermercados", scraper_cls.code,
+                )
+                db.rollback()
         _last_run = dt.datetime.utcnow()
         logger.info("Scrape completo finalizado a las %s", _last_run.isoformat())
     finally:
@@ -60,9 +74,9 @@ def _run_one_scraper(db: Session, scraper_cls) -> None:
         _record_status(db, supermarket.id, total_found=len(SEED_QUERIES), error=None)
         return
 
-    scraper = scraper_cls()
     total_found = 0
     last_error: str | None = None
+    scraper = scraper_cls()
     try:
         for query in SEED_QUERIES:
             try:

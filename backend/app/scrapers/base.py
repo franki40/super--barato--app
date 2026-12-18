@@ -46,10 +46,23 @@ class BaseScraper(abc.ABC):
     display_name: str = "Base"
 
     def __init__(self) -> None:
+        # Se fija explícitamente connect/read/write/pool en vez de pasar un
+        # único float: así un servidor que acepta la conexión pero no
+        # responde nada (frecuente en webs con verificación anti-bot) no
+        # puede colgar la petición más allá de este límite. follow_redirects
+        # + max_redirects evita también quedarse en un bucle de redirecciones
+        # (otro patrón típico de verificación anti-bot).
+        timeout = httpx.Timeout(
+            connect=10.0,
+            read=settings.http_timeout_seconds,
+            write=10.0,
+            pool=10.0,
+        )
         self._client = httpx.Client(
-            timeout=settings.http_timeout_seconds,
+            timeout=timeout,
             headers={"User-Agent": settings.user_agent},
             follow_redirects=True,
+            max_redirects=5,
         )
 
     def close(self) -> None:
