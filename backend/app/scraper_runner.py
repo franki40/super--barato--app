@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import threading
 import traceback
 
 from sqlalchemy.orm import Session
@@ -32,6 +33,17 @@ SEED_QUERIES = [
 
 _last_run: dt.datetime | None = None
 
+# Tiempo máximo que se deja a UN supermercado antes de abandonarlo y seguir
+# con el resto. Esto existe porque el 17-18/12/2026 se comprobó que un
+# bloqueo de red (muy probablemente una resolución DNS que se queda
+# esperando para siempre) puede colgar una petición más allá de cualquier
+# timeout configurado en el propio cliente HTTP — httpx/el sistema operativo
+# no siempre respetan ese timeout para la fase de DNS. La única forma fiable
+# de que esto no bloquee el ciclo entero es ejecutar cada supermercado en su
+# propio hilo y, si no termina a tiempo, abandonarlo (el hilo colgado queda
+# huérfano en segundo plano, pero no impide que el resto siga funcionando).
+PER_SCRAPER_TIMEOUT_SECONDS = 90
+
 
 def get_last_run() -> dt.datetime | None:
     return _last_run
@@ -40,35 +52,60 @@ def get_last_run() -> dt.datetime | None:
 def run_full_scrape() -> None:
     """Lanza todos los scrapers para todas las queries semilla y guarda en BD."""
     global _last_run
-    db = SessionLocal()
-    try:
-        for scraper_cls in ALL_SCRAPERS:
-            # Cada supermercado está aislado: si uno falla con una excepción
-            # que no se esperaba (o incluso se queda colgado más allá de lo
-            # razonable), NO debe impedir que se sigan actualizando los
-            # demás. Esto fue justamente lo que ocurrió el 17/12/2026: un
-            # fallo no capturado en un scraper dejó el ciclo entero a medias,
-            # sin que ni siquiera Mercadona (que sí funcionaba) se volviera
-            # a actualizar.
-            try:
-                _run_one_scraper(db, scraper_cls)
-            except Exception as exc:
-                logger.exception(
-                    "Fallo no controlado en el scraper de %s; se continúa "
-                    "con el resto de supermercados", scraper_cls.code,
-                )
-                # El 17-18/12/2026 un fallo justo aquí dejaba el estado de
-                # Dia y Lidl sin actualizar indefinidamente (la excepción se
-                # registraba en el log del servidor, pero no en algo visible
-                # desde la app). Ahora se intenta dejar constancia del fallo
-                # en ScraperStatus igualmente, en una transacción nueva y de
-                # forma resiliente a que esto mismo vuelva a fallar.
-                db.rollback()
-                _record_failure(db, scraper_cls, exc)
-        _last_run = dt.datetime.utcnow()
-        logger.info("Scrape completo finalizado a las %s", _last_run.isoformat())
-    finally:
-        db.close()
+    for scraper_cls in ALL_SCRAPERS:
+        _run_one_scraper_with_timeout(scraper_cls)
+    _last_run = dt.datetime.utcnow()
+    logger.info("Scrape completo finalizado a las %s", _last_run.isoformat())
+
+
+def _run_one_scraper_with_timeout(scraper_cls) -> None:
+    """
+    Ejecuta `_run_one_scraper` para un supermercado en un hilo aparte, con su
+    propia sesión de BD (para que un hilo abandonado no pueda interferir con
+    la sesión usada para el resto de supermercados), y con un límite real de
+    tiempo. Si no termina a tiempo o falla por cualquier motivo, se deja
+    constancia en ScraperStatus igualmente.
+    """
+    outcome: dict = {}
+
+    def _target() -> None:
+        db = SessionLocal()
+        try:
+            _run_one_scraper(db, scraper_cls)
+        except Exception as exc:  # noqa: BLE001
+            outcome["exc"] = exc
+        finally:
+            db.close()
+
+    thread = threading.Thread(
+        target=_target, daemon=True, name=f"scraper-{scraper_cls.code}"
+    )
+    thread.start()
+    thread.join(timeout=PER_SCRAPER_TIMEOUT_SECONDS)
+
+    if thread.is_alive():
+        logger.error(
+            "El scraper de %s no terminó en %ss; se abandona (puede seguir "
+            "vivo en segundo plano) y se continúa con el resto",
+            scraper_cls.code, PER_SCRAPER_TIMEOUT_SECONDS,
+        )
+        _record_failure(
+            scraper_cls,
+            RuntimeError(
+                f"tiempo de espera agotado tras {PER_SCRAPER_TIMEOUT_SECONDS}s "
+                "sin terminar (probable cuelgue de red/DNS, no un simple "
+                "rechazo HTTP); el hilo se abandonó para no bloquear el resto"
+            ),
+        )
+        return
+
+    exc = outcome.get("exc")
+    if exc is not None:
+        logger.exception(
+            "Fallo no controlado en el scraper de %s; se continúa con el "
+            "resto de supermercados", scraper_cls.code,
+        )
+        _record_failure(scraper_cls, exc)
 
 
 def _run_one_scraper(db: Session, scraper_cls) -> None:
@@ -140,14 +177,16 @@ def _record_status(db: Session, supermarket_id: int, total_found: int, error: st
     db.commit()
 
 
-def _record_failure(db: Session, scraper_cls, exc: Exception) -> None:
+def _record_failure(scraper_cls, exc: Exception) -> None:
     """
-    Red de seguridad para cuando _run_one_scraper falla de una forma tan
-    inesperada que ni siquiera llegó a su propio _record_status (por
-    ejemplo, un fallo al construir el scraper, o al guardar en BD). Se
-    intenta dejar constancia igualmente, en su propia transacción corta y
-    sin dejar que un segundo fallo aquí vuelva a quedar en silencio.
+    Red de seguridad para cuando un supermercado falla de una forma tan
+    inesperada que ni siquiera llegó a su propio _record_status dentro de
+    _run_one_scraper (un timeout agotado, un fallo al construir el scraper,
+    etc.). Abre su propia sesión de BD corta, independiente de cualquier
+    otra que pueda estar en uso, y es resiliente a que esto mismo vuelva a
+    fallar.
     """
+    db = SessionLocal()
     try:
         supermarket = _get_or_create_supermarket(db, scraper_cls.code, scraper_cls.display_name)
         detail = "".join(traceback.format_exception_only(type(exc), exc)).strip()
@@ -155,7 +194,7 @@ def _record_failure(db: Session, scraper_cls, exc: Exception) -> None:
             db,
             supermarket.id,
             total_found=0,
-            error=f"excepción no controlada fuera del bucle de búsquedas: {detail}",
+            error=f"fallo fuera del bucle de búsquedas: {detail}",
         )
     except Exception:
         logger.exception(
@@ -164,6 +203,8 @@ def _record_failure(db: Session, scraper_cls, exc: Exception) -> None:
             scraper_cls.code,
         )
         db.rollback()
+    finally:
+        db.close()
 
 
 def _get_or_create_supermarket(db: Session, code: str, name: str) -> Supermarket:
