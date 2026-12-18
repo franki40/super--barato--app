@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import traceback
 
 from sqlalchemy.orm import Session
 
@@ -51,12 +52,19 @@ def run_full_scrape() -> None:
             # a actualizar.
             try:
                 _run_one_scraper(db, scraper_cls)
-            except Exception:
+            except Exception as exc:
                 logger.exception(
                     "Fallo no controlado en el scraper de %s; se continúa "
                     "con el resto de supermercados", scraper_cls.code,
                 )
+                # El 17-18/12/2026 un fallo justo aquí dejaba el estado de
+                # Dia y Lidl sin actualizar indefinidamente (la excepción se
+                # registraba en el log del servidor, pero no en algo visible
+                # desde la app). Ahora se intenta dejar constancia del fallo
+                # en ScraperStatus igualmente, en una transacción nueva y de
+                # forma resiliente a que esto mismo vuelva a fallar.
                 db.rollback()
+                _record_failure(db, scraper_cls, exc)
         _last_run = dt.datetime.utcnow()
         logger.info("Scrape completo finalizado a las %s", _last_run.isoformat())
     finally:
@@ -130,6 +138,32 @@ def _record_status(db: Session, supermarket_id: int, total_found: int, error: st
             )
 
     db.commit()
+
+
+def _record_failure(db: Session, scraper_cls, exc: Exception) -> None:
+    """
+    Red de seguridad para cuando _run_one_scraper falla de una forma tan
+    inesperada que ni siquiera llegó a su propio _record_status (por
+    ejemplo, un fallo al construir el scraper, o al guardar en BD). Se
+    intenta dejar constancia igualmente, en su propia transacción corta y
+    sin dejar que un segundo fallo aquí vuelva a quedar en silencio.
+    """
+    try:
+        supermarket = _get_or_create_supermarket(db, scraper_cls.code, scraper_cls.display_name)
+        detail = "".join(traceback.format_exception_only(type(exc), exc)).strip()
+        _record_status(
+            db,
+            supermarket.id,
+            total_found=0,
+            error=f"excepción no controlada fuera del bucle de búsquedas: {detail}",
+        )
+    except Exception:
+        logger.exception(
+            "También falló al intentar registrar el fallo de %s; "
+            "esta vuelta se pierde sin dejar rastro en /api/v1/health",
+            scraper_cls.code,
+        )
+        db.rollback()
 
 
 def _get_or_create_supermarket(db: Session, code: str, name: str) -> Supermarket:
