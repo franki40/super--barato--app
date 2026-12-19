@@ -17,19 +17,10 @@ from app.config import settings
 from app.database import SessionLocal
 from app.matching import normalize_product_name
 from app.models import Product, ScraperStatus, Supermarket
+from app.scrape_worker import scrape_worker
 from app.scrapers import ALL_SCRAPERS
-from app.sample_data import get_sample_scraped_products
 
 logger = logging.getLogger(__name__)
-
-# Catálogo de búsquedas "semilla" que mantenemos actualizadas en background.
-# En una versión más avanzada esta lista puede alimentarse también de las
-# búsquedas reales que hacen los usuarios en la app (ver endpoint /search).
-SEED_QUERIES = [
-    "leche entera", "huevos", "aceite de oliva", "pan de molde", "pasta",
-    "arroz", "tomate frito", "pollo", "platano", "manzana", "yogur natural",
-    "queso", "atun en lata", "cafe molido", "azucar", "agua mineral",
-]
 
 _last_run: dt.datetime | None = None
 
@@ -96,47 +87,26 @@ def run_full_scrape() -> None:
     logger.info("Scrape completo finalizado a las %s", _last_run.isoformat())
 
 
-def _scrape_worker(scraper_code: str, queue: "mp.Queue") -> None:
-    """
-    Se ejecuta en un PROCESO aparte (ver PER_SCRAPER_TIMEOUT_SECONDS arriba).
-    Solo hace peticiones de red; nunca abre una sesión de BD, para que un
-    proceso al que haya que matar no pueda dejar ninguna conexión colgada.
-    """
-    scraper_cls = next((c for c in ALL_SCRAPERS if c.code == scraper_code), None)
-    if scraper_cls is None:
-        queue.put({"results": [], "errors": [f"código de scraper desconocido: {scraper_code}"]})
-        return
-
-    if settings.use_sample_data:
-        sample = get_sample_scraped_products(scraper_code)
-        queue.put({"results": [(q, sample) for q in SEED_QUERIES], "errors": []})
-        return
-
-    results: list[tuple[str, list]] = []
-    errors: list[str] = []
-    scraper = scraper_cls()
-    try:
-        for query in SEED_QUERIES:
-            try:
-                found = scraper.search(query)
-                results.append((query, found))
-            except Exception as exc:  # noqa: BLE001
-                errors.append(f"{query!r}: {exc}")
-    finally:
-        scraper.close()
-
-    queue.put({"results": results, "errors": errors})
-
-
 def _run_one_scraper_with_timeout(scraper_cls) -> None:
     queue = _mp_context.Queue()
     process = _mp_context.Process(
-        target=_scrape_worker,
+        target=scrape_worker,
         args=(scraper_cls.code, queue),
         daemon=True,
         name=f"scraper-{scraper_cls.code}",
     )
-    process.start()
+    try:
+        process.start()
+    except Exception as exc:  # noqa: BLE001
+        # P.ej. "Cannot allocate memory" si el plan gratuito de Render no
+        # tiene RAM libre para arrancar otro intérprete de Python en ese
+        # momento. No hay proceso que matar; solo queda dejar constancia.
+        _record_failure(
+            scraper_cls,
+            RuntimeError(f"no se pudo arrancar el proceso de scraping: {exc!r}"),
+        )
+        return
+
     process.join(timeout=PER_SCRAPER_TIMEOUT_SECONDS)
 
     if process.is_alive():
