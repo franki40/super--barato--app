@@ -21,6 +21,10 @@ class DiaScraper(BaseScraper):
         try:
             resp = self._client.get(_SEARCH_URL, params={"q": query})
             resp.raise_for_status()
+            logger.info(
+                "DIA: respuesta HTTP %s para %r; URL final=%s; HTML=%d bytes",
+                resp.status_code, query, resp.url, len(resp.text),
+            )
         except Exception as exc:
             logger.exception("Fallo al consultar Dia para %r", query)
             raise RuntimeError(f"fallo de red/HTTP consultando Dia: {exc!r}") from exc
@@ -28,8 +32,9 @@ class DiaScraper(BaseScraper):
         soup = BeautifulSoup(resp.text, "lxml")
         results: list[ScrapedProduct] = []
 
-        # TODO: ajustar selector tras inspeccionar el HTML real de dia.es
-        for card in soup.select(".product-card"):
+        cards = soup.select(".product-card")
+        logger.info("DIA: tarjetas encontradas con .product-card para %r: %d", query, len(cards))
+        for card in cards:
             try:
                 name_el = card.select_one(".product-card__title")
                 price_el = card.select_one(".product-card__price")
@@ -58,7 +63,9 @@ class DiaScraper(BaseScraper):
                 continue
 
         if not results:
+            logger.warning("DIA: ninguna ficha válida para %r", query)
             raise RuntimeError(diagnose_empty_result(resp))
+        logger.info("DIA: productos válidos para %r: %d", query, len(results))
         return results
 
 
