@@ -12,7 +12,7 @@ from app.config import settings
 from app.models import Product, ScraperStatus, Supermarket
 from app.places import PlacesNotConfigured, find_chains_in_radius
 from app.scheduler import start_scheduler, shutdown_scheduler
-from app.scraper_runner import run_full_scrape, get_last_run
+from app.scraper_runner import run_full_scrape, get_last_run, get_scrape_state
 from app.schemas import (
     CheapestNearbyResponse,
     CheapestNearbyResult,
@@ -98,9 +98,13 @@ def health(db: Session = Depends(get_db)) -> HealthResponse:
                 last_error=st.last_error if st else None,
             )
         )
+    scrape_state = get_scrape_state()
     return HealthResponse(
         status="ok",
         last_scrape_run=get_last_run(),
+        scrape_in_progress=scrape_state["in_progress"],
+        scrape_started_at=scrape_state["started_at"],
+        scrape_current_supermarket=scrape_state["current_supermarket"],
         supermarkets_loaded=[s.name for s in supermarkets],
         supermarket_status=statuses,
     )

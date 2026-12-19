@@ -40,6 +40,9 @@ class SupermarketStatus(BaseModel):
 class HealthResponse(BaseModel):
     status: str
     last_scrape_run: Optional[dt.datetime] = None
+    scrape_in_progress: bool = False
+    scrape_started_at: Optional[dt.datetime] = None
+    scrape_current_supermarket: Optional[str] = None
     supermarkets_loaded: list[str]
     supermarket_status: list[SupermarketStatus] = []
 
