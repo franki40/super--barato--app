@@ -81,6 +81,14 @@ class LidlScraper(BaseScraper):
             except (TypeError, ValueError):
                 total_found = None
 
+            raw_fetchsize = payload.get("fetchsize")
+            try:
+                actual_page_size = int(raw_fetchsize) if raw_fetchsize is not None else _PAGE_SIZE
+            except (TypeError, ValueError):
+                actual_page_size = _PAGE_SIZE
+            if actual_page_size <= 0:
+                actual_page_size = _PAGE_SIZE
+
             page_products = 0
             for item in items:
                 try:
@@ -97,7 +105,7 @@ class LidlScraper(BaseScraper):
 
             logger.info(
                 "Lidl: consulta %r, página %d, offset=%d, recibidos=%d, "
-                "válidos=%d, acumulados=%d, numFound=%s",
+                "válidos=%d, acumulados=%d, numFound=%s, fetchsize=%d",
                 query,
                 page,
                 offset,
@@ -105,19 +113,22 @@ class LidlScraper(BaseScraper):
                 page_products,
                 len(results),
                 total_found,
+                actual_page_size,
             )
 
             if not items:
                 break
 
             next_offset = offset + len(items)
-            if total_found is not None and next_offset >= total_found:
+            if total_found is not None:
+                if next_offset >= total_found:
+                    break
+            elif len(items) < actual_page_size:
                 break
-            if len(items) < _PAGE_SIZE:
-                break
+
             offset = next_offset
         else:
-            if total_found is not None and offset + _PAGE_SIZE < total_found:
+            if total_found is not None and offset < total_found:
                 logger.warning(
                     "Lidl: se alcanzó el límite de %d páginas para %r; "
                     "numFound=%d y pueden quedar resultados",
@@ -138,9 +149,10 @@ class LidlScraper(BaseScraper):
         if not isinstance(data, dict):
             return None
 
+        keyfacts = data.get("keyfacts") or {}
         title = (
             data.get("title")
-            or (data.get("keyfacts") or {}).get("title")
+            or (keyfacts.get("title") if isinstance(keyfacts, dict) else None)
             or data.get("fullTitle")
         )
         product_id = (
