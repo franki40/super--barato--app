@@ -10,9 +10,18 @@ from app.database import get_db, init_db
 from app.matching import normalize_product_name, similarity
 from app.config import settings
 from app.models import Product, ScraperStatus, Supermarket
+from app.places import PlacesNotConfigured, find_chains_in_radius
 from app.scheduler import start_scheduler, shutdown_scheduler
 from app.scraper_runner import run_full_scrape, get_last_run
-from app.schemas import CheapestResponse, CheapestResult, HealthResponse, SupermarketStatus
+from app.schemas import (
+    CheapestNearbyResponse,
+    CheapestNearbyResult,
+    CheapestResponse,
+    CheapestResult,
+    HealthResponse,
+    NearbyStore,
+    SupermarketStatus,
+)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -155,3 +164,108 @@ def cheapest(
         last_updated=winner.last_updated,
     )
     return CheapestResponse(query=q, cheapest=result, matches_found=len(same_product))
+
+
+@app.get("/api/v1/cheapest-nearby", response_model=CheapestNearbyResponse)
+def cheapest_nearby(
+    q: str = Query(..., min_length=2, description="Nombre del producto a buscar"),
+    lat: float = Query(..., ge=-90, le=90, description="Latitud del usuario"),
+    lon: float = Query(..., ge=-180, le=180, description="Longitud del usuario"),
+    radius_km: float = Query(..., gt=0, description="Radio máximo de búsqueda en km"),
+    db: Session = Depends(get_db),
+) -> CheapestNearbyResponse:
+    """
+    Igual que /api/v1/cheapest, pero solo entre las cadenas que tengan una
+    tienda física dentro de `radius_km` alrededor de (lat, lon). La
+    ubicación de las tiendas físicas se resuelve en tiempo real vía Google
+    Places (no la gestionan los scrapers, que solo leen el catálogo online).
+    """
+    if radius_km > settings.max_nearby_radius_km:
+        raise HTTPException(
+            status_code=400,
+            detail=f"radius_km no puede superar {settings.max_nearby_radius_km} km",
+        )
+
+    all_supermarkets = db.query(Supermarket).all()
+    chain_codes = [sm.code for sm in all_supermarkets]
+
+    try:
+        stores_by_chain = find_chains_in_radius(chain_codes, lat, lon, radius_km)
+    except PlacesNotConfigured as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    if not stores_by_chain:
+        return CheapestNearbyResponse(
+            query=q,
+            radius_km=radius_km,
+            cheapest=None,
+            matches_found=0,
+            chains_in_radius=[],
+            message="No se ha encontrado ninguna tienda de las cadenas disponibles en ese radio.",
+        )
+
+    normalized_query = normalize_product_name(q)
+    candidate_ids = [sm.id for sm in all_supermarkets if sm.code in stores_by_chain]
+
+    candidates = (
+        db.query(Product)
+        .filter(Product.supermarket_id.in_(candidate_ids))
+        .filter(Product.normalized_name.isnot(None))
+        .filter(
+            func.lower(Product.name).contains(q.lower())
+            | Product.normalized_name.contains(
+                normalized_query.split(" ")[0] if normalized_query else q.lower()
+            )
+        )
+        .limit(500)
+        .all()
+    )
+
+    scored = []
+    for p in candidates:
+        score = similarity(normalized_query, p.normalized_name or "")
+        if score >= settings.fuzzy_match_threshold:
+            scored.append((score, p))
+
+    chain_names = [sm.name for sm in all_supermarkets if sm.code in stores_by_chain]
+
+    if not scored:
+        return CheapestNearbyResponse(
+            query=q,
+            radius_km=radius_km,
+            cheapest=None,
+            matches_found=0,
+            chains_in_radius=chain_names,
+            message="Hay supermercados cerca, pero no se ha encontrado ese producto en ellos todavía.",
+        )
+
+    best_score = max(s for s, _ in scored)
+    same_product = [p for s, p in scored if s >= best_score - 5]
+    winner = min(same_product, key=lambda p: p.price)
+    store = stores_by_chain[winner.supermarket.code]
+
+    result = CheapestNearbyResult(
+        product_name=winner.name,
+        brand=winner.brand,
+        unit_size=winner.unit_size,
+        price=winner.price,
+        supermarket=winner.supermarket.name,
+        url=winner.url,
+        image_url=winner.image_url,
+        last_updated=winner.last_updated,
+        store=NearbyStore(
+            supermarket=winner.supermarket.name,
+            store_name=store.name,
+            address=store.address,
+            distance_km=store.distance_km,
+            latitude=store.latitude,
+            longitude=store.longitude,
+        ),
+    )
+    return CheapestNearbyResponse(
+        query=q,
+        radius_km=radius_km,
+        cheapest=result,
+        matches_found=len(same_product),
+        chains_in_radius=chain_names,
+    )

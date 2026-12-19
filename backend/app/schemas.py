@@ -42,3 +42,25 @@ class HealthResponse(BaseModel):
     last_scrape_run: Optional[dt.datetime] = None
     supermarkets_loaded: list[str]
     supermarket_status: list[SupermarketStatus] = []
+
+
+class NearbyStore(BaseModel):
+    supermarket: str
+    store_name: str
+    address: Optional[str] = None
+    distance_km: float
+    latitude: float
+    longitude: float
+
+
+class CheapestNearbyResult(CheapestResult):
+    store: NearbyStore
+
+
+class CheapestNearbyResponse(BaseModel):
+    query: str
+    radius_km: float
+    cheapest: Optional[CheapestNearbyResult] = None
+    matches_found: int
+    chains_in_radius: list[str] = []
+    message: Optional[str] = None

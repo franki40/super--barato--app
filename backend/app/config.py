@@ -48,5 +48,15 @@ class Settings(BaseSettings):
     # deja vacía, ese endpoint queda desactivado.
     admin_api_key: str = ""
 
+    # Clave de la API de Google Places, usada para localizar tiendas físicas
+    # cercanas al usuario (GET /api/v1/cheapest-nearby). Se configura como
+    # variable de entorno en Render, nunca se escribe en el repo. Si se deja
+    # vacía, ese endpoint devuelve un error explicando que falta configurar.
+    google_places_api_key: str = ""
+
+    # Radio máximo (km) que se permite pedir en /api/v1/cheapest-nearby, para
+    # evitar llamadas desproporcionadas a la API de Google Places.
+    max_nearby_radius_km: float = 50.0
+
 
 settings = Settings()
