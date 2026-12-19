@@ -218,7 +218,9 @@ def _record_status(db: Session, supermarket_id: int, total_found: int, error: st
     now = dt.datetime.utcnow()
     status.last_run_at = now
     status.last_products_found = total_found
-    status.last_error = error
+    # La columna scraper_status.last_error admite como máximo 500 caracteres.
+    # Los detalles completos permanecen en los Logs de Render.
+    status.last_error = error[:500] if error else None
 
     if total_found > 0 and error is None:
         status.last_success_at = now
