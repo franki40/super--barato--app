@@ -25,6 +25,15 @@ logger = logging.getLogger(__name__)
 
 _last_run: dt.datetime | None = None
 
+# Impide que el arranque, el programador y el endpoint administrativo ejecuten
+# dos ciclos completos a la vez dentro de este proceso.
+_scrape_lock = threading.Lock()
+_scrape_state = {
+    "in_progress": False,
+    "started_at": None,
+    "current_supermarket": None,
+}
+
 # Tiempo máximo que se deja a UN supermercado antes de abandonarlo y seguir
 # con el resto. Historia de por qué esto existe y cómo ha ido cambiando
 # (17-19/12/2026):
@@ -60,29 +69,49 @@ def get_last_run() -> dt.datetime | None:
     return _last_run
 
 
+def get_scrape_state() -> dict:
+    """Devuelve una copia del estado del ciclo actual para el endpoint /health."""
+    return dict(_scrape_state)
+
+
 def run_full_scrape() -> None:
     """Lanza todos los scrapers para todas las queries semilla y guarda en BD."""
     global _last_run
-    for scraper_cls in ALL_SCRAPERS:
-        try:
-            _run_one_scraper_with_timeout(scraper_cls)
-        except Exception:  # noqa: BLE001
-            # Red de seguridad de último recurso: pase lo que pase con un
-            # supermercado (incluso un fallo al intentar registrar su propio
-            # fallo), el resto de la lista debe seguir intentándose.
-            logger.exception(
-                "Fallo irrecuperable procesando %s; se continúa con el resto",
-                scraper_cls.code,
-            )
-        try:
-            _record_run_attempt(scraper_cls)
-        except Exception:
-            logger.exception(
-                "No se pudo ni siquiera dejar constancia de que se intentó %s",
-                scraper_cls.code,
-            )
-    _last_run = dt.datetime.utcnow()
-    logger.info("Scrape completo finalizado a las %s", _last_run.isoformat())
+
+    # Si otro ciclo ya está trabajando, no iniciar un segundo en paralelo.
+    if not _scrape_lock.acquire(blocking=False):
+        logger.warning("Se omite el ciclo de scraping: ya hay otro en ejecución")
+        return
+
+    _scrape_state["in_progress"] = True
+    _scrape_state["started_at"] = dt.datetime.utcnow()
+    _scrape_state["current_supermarket"] = None
+    try:
+        for scraper_cls in ALL_SCRAPERS:
+            _scrape_state["current_supermarket"] = scraper_cls.display_name
+            try:
+                _run_one_scraper_with_timeout(scraper_cls)
+            except Exception:  # noqa: BLE001
+                # Red de seguridad de último recurso: pase lo que pase con un
+                # supermercado (incluso un fallo al intentar registrar su propio
+                # fallo), el resto de la lista debe seguir intentándose.
+                logger.exception(
+                    "Fallo irrecuperable procesando %s; se continúa con el resto",
+                    scraper_cls.code,
+                )
+            try:
+                _record_run_attempt(scraper_cls)
+            except Exception:
+                logger.exception(
+                    "No se pudo ni siquiera dejar constancia de que se intentó %s",
+                    scraper_cls.code,
+                )
+        _last_run = dt.datetime.utcnow()
+        logger.info("Scrape completo finalizado a las %s", _last_run.isoformat())
+    finally:
+        _scrape_state["current_supermarket"] = None
+        _scrape_state["in_progress"] = False
+        _scrape_lock.release()
 
 
 def _run_one_scraper_with_timeout(scraper_cls) -> None:
