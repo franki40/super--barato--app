@@ -30,6 +30,7 @@ CHAIN_SEARCH_TERMS: dict[str, str] = {
     "dia": "Supermercado Dia",
     "lidl": "Lidl",
     "eroski": "Eroski",
+    "consum": "Consum",
 }
 
 

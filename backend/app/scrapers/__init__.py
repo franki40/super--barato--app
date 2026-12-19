@@ -4,6 +4,7 @@ from app.scrapers.carrefour import CarrefourScraper
 from app.scrapers.dia import DiaScraper
 from app.scrapers.lidl import LidlScraper
 from app.scrapers.eroski import EroskiScraper
+from app.scrapers.consum import ConsumScraper
 
 ALL_SCRAPERS: list[type[BaseScraper]] = [
     MercadonaScraper,
@@ -11,6 +12,7 @@ ALL_SCRAPERS: list[type[BaseScraper]] = [
     DiaScraper,
     LidlScraper,
     EroskiScraper,
+    ConsumScraper,
 ]
 
 __all__ = ["ScrapedProduct", "BaseScraper", "ALL_SCRAPERS"]

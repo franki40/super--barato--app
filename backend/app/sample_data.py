@@ -25,6 +25,10 @@ SAMPLE_PRODUCTS = [
     ("dia", "Huevos camperos L Dia", "Dia", "12 ud", 2.40),
     ("lidl", "Huevos camperos L", "Fridur", "12 ud", 2.65),
     ("eroski", "Huevos camperos L Eroski", "Eroski", "12 ud", 2.60),
+
+    ("consum", "Leche entera Consum", "Consum", "1L", 0.97),
+    ("consum", "Aceite de oliva virgen extra Consum", "Consum", "1L", 6.15),
+    ("consum", "Huevos camperos L Consum", "Consum", "12 ud", 2.58),
 ]
 
 
