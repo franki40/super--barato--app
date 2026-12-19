@@ -17,7 +17,7 @@ _ASSORTMENT = "ES"
 _LOCALE = "es_ES"
 _API_VERSION = "v2.0.0"
 _PAGE_SIZE = 1000  # Lidl anuncia maxfetchsize=1000.
-_MAX_PAGES = 2
+_MAX_PAGES = 10
 
 
 class LidlScraper(BaseScraper):
