@@ -89,6 +89,8 @@ def run_full_scrape() -> None:
     try:
         for scraper_cls in ALL_SCRAPERS:
             _scrape_state["current_supermarket"] = scraper_cls.display_name
+            logger.info("SCRAPE [%s]: iniciando supermercado", scraper_cls.code)
+            started = dt.datetime.utcnow()
             try:
                 _run_one_scraper_with_timeout(scraper_cls)
             except Exception:  # noqa: BLE001
@@ -99,6 +101,8 @@ def run_full_scrape() -> None:
                     "Fallo irrecuperable procesando %s; se continúa con el resto",
                     scraper_cls.code,
                 )
+            elapsed = (dt.datetime.utcnow() - started).total_seconds()
+            logger.info("SCRAPE [%s]: etapa terminada en %.1fs", scraper_cls.code, elapsed)
             try:
                 _record_run_attempt(scraper_cls)
             except Exception:
