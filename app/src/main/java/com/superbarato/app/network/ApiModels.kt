@@ -37,3 +37,33 @@ data class HealthResponse(
     @SerializedName("supermarkets_loaded") val supermarketsLoaded: List<String>,
     @SerializedName("supermarket_status") val supermarketStatus: List<SupermarketStatus>,
 )
+
+data class NearbyStore(
+    val supermarket: String,
+    @SerializedName("store_name") val storeName: String,
+    val address: String?,
+    @SerializedName("distance_km") val distanceKm: Double,
+    val latitude: Double,
+    val longitude: Double,
+)
+
+data class CheapestNearbyResult(
+    @SerializedName("product_name") val productName: String,
+    val brand: String?,
+    @SerializedName("unit_size") val unitSize: String?,
+    val price: Double,
+    val supermarket: String,
+    val url: String?,
+    @SerializedName("image_url") val imageUrl: String?,
+    @SerializedName("last_updated") val lastUpdated: String,
+    val store: NearbyStore,
+)
+
+data class CheapestNearbyResponse(
+    val query: String,
+    @SerializedName("radius_km") val radiusKm: Double,
+    val cheapest: CheapestNearbyResult?,
+    @SerializedName("matches_found") val matchesFound: Int,
+    @SerializedName("chains_in_radius") val chainsInRadius: List<String>,
+    val message: String?,
+)

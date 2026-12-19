@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.superbarato.app.data.SearchRepository
 import com.superbarato.app.network.CheapestResult
+import com.superbarato.app.network.NearbyStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -12,10 +13,19 @@ import kotlinx.coroutines.launch
 sealed interface SearchUiState {
     data object Idle : SearchUiState
     data object Loading : SearchUiState
-    data class Found(val result: CheapestResult, val matchesFound: Int) : SearchUiState
+    data class Found(
+        val result: CheapestResult,
+        val matchesFound: Int,
+        // Solo se rellena cuando la búsqueda fue "por cercanía": qué tienda
+        // física concreta es, y a qué distancia está del usuario.
+        val store: NearbyStore? = null,
+    ) : SearchUiState
     data class NotFound(val message: String) : SearchUiState
     data class Error(val message: String) : SearchUiState
 }
+
+/** Radio por defecto (km) al activar la búsqueda por cercanía. */
+const val DEFAULT_NEARBY_RADIUS_KM = 5.0
 
 class SearchViewModel(
     private val repository: SearchRepository = SearchRepository(),
@@ -26,6 +36,19 @@ class SearchViewModel(
 
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query
+
+    // Radio máximo (km) para la búsqueda "por cercanía". Si es null, el modo
+    // de cercanía está desactivado y se busca en todos los supermercados.
+    private val _nearbyRadiusKm = MutableStateFlow<Double?>(null)
+    val nearbyRadiusKm: StateFlow<Double?> = _nearbyRadiusKm
+
+    fun setNearbyEnabled(enabled: Boolean) {
+        _nearbyRadiusKm.update { if (enabled) (it ?: DEFAULT_NEARBY_RADIUS_KM) else null }
+    }
+
+    fun setNearbyRadiusKm(radiusKm: Double) {
+        _nearbyRadiusKm.update { radiusKm }
+    }
 
     // Nombres de los supermercados cuya web parece haber cambiado (el backend
     // la comprueba una vez al día): si no está vacío, se avisa en pantalla.
@@ -55,12 +78,66 @@ class SearchViewModel(
         }
     }
 
-    fun search() {
+    /**
+     * Lanza la búsqueda. Si el modo "por cercanía" está activo, `location`
+     * debe traer la posición actual del usuario (la UI la pide antes de
+     * llamar a esto, tras comprobar el permiso de ubicación); si no se tiene
+     * ubicación todavía, se informa como error en vez de buscar sin filtrar.
+     */
+    fun search(location: Pair<Double, Double>? = null) {
         val currentQuery = _query.value
         if (currentQuery.isBlank()) return
 
+        val radiusKm = _nearbyRadiusKm.value
+        if (radiusKm != null && location == null) {
+            _uiState.update {
+                SearchUiState.Error(
+                    "Activa la ubicación para buscar por cercanía."
+                )
+            }
+            return
+        }
+
         _uiState.update { SearchUiState.Loading }
         viewModelScope.launch {
+            if (radiusKm != null && location != null) {
+                repository.findCheapestNearby(currentQuery, location.first, location.second, radiusKm)
+                    .onSuccess { response ->
+                        val cheapest = response.cheapest
+                        _uiState.update {
+                            if (cheapest != null) {
+                                SearchUiState.Found(
+                                    result = CheapestResult(
+                                        productName = cheapest.productName,
+                                        brand = cheapest.brand,
+                                        unitSize = cheapest.unitSize,
+                                        price = cheapest.price,
+                                        supermarket = cheapest.supermarket,
+                                        url = cheapest.url,
+                                        imageUrl = cheapest.imageUrl,
+                                        lastUpdated = cheapest.lastUpdated,
+                                    ),
+                                    matchesFound = response.matchesFound,
+                                    store = cheapest.store,
+                                )
+                            } else {
+                                SearchUiState.NotFound(
+                                    response.message
+                                        ?: "No se ha encontrado ese producto cerca de ti todavía."
+                                )
+                            }
+                        }
+                    }
+                    .onFailure { throwable ->
+                        _uiState.update {
+                            SearchUiState.Error(
+                                throwable.message ?: "No se ha podido conectar con el servidor."
+                            )
+                        }
+                    }
+                return@launch
+            }
+
             repository.findCheapest(currentQuery)
                 .onSuccess { response ->
                     val cheapest = response.cheapest

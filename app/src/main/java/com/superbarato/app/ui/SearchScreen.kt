@@ -1,5 +1,7 @@
 package com.superbarato.app.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,15 +18,27 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.superbarato.app.location.LocationHelper
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -32,6 +46,55 @@ fun SearchScreen(viewModel: SearchViewModel = viewModel()) {
     val query by viewModel.query.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
     val staleSupermarkets by viewModel.staleSupermarkets.collectAsState()
+    val nearbyRadiusKm by viewModel.nearbyRadiusKm.collectAsState()
+
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+
+    fun hasLocationPermission(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+                PackageManager.PERMISSION_GRANTED
+
+    var locationDenied by remember { mutableStateOf(false) }
+
+    /** Pide ubicación y lanza la búsqueda; si falla el permiso, avisa y desactiva el modo cercanía. */
+    fun searchNearby() {
+        coroutineScope.launch {
+            val location = LocationHelper.getCurrentLocation(context)
+            if (location == null) {
+                locationDenied = true
+                viewModel.search(null)
+            } else {
+                locationDenied = false
+                viewModel.search(location.latitude to location.longitude)
+            }
+        }
+    }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            searchNearby()
+        } else {
+            locationDenied = true
+            viewModel.setNearbyEnabled(false)
+        }
+    }
+
+    fun onSearchClick() {
+        if (nearbyRadiusKm != null) {
+            if (hasLocationPermission()) {
+                searchNearby()
+            } else {
+                locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+            }
+        } else {
+            viewModel.search(null)
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -66,12 +129,56 @@ fun SearchScreen(viewModel: SearchViewModel = viewModel()) {
                 )
                 Spacer(modifier = Modifier.height(8.dp))
             }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "Buscar solo cerca de mí",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Switch(
+                    checked = nearbyRadiusKm != null,
+                    onCheckedChange = { enabled ->
+                        viewModel.setNearbyEnabled(enabled)
+                        if (enabled && !hasLocationPermission()) {
+                            locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                        }
+                    },
+                )
+            }
+
+            nearbyRadiusKm?.let { radiusKm ->
+                Text(
+                    text = "Radio máximo: %.0f km".format(radiusKm),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Slider(
+                    value = radiusKm.toFloat(),
+                    onValueChange = { viewModel.setNearbyRadiusKm(it.toDouble()) },
+                    valueRange = 1f..30f,
+                    steps = 28,
+                )
+                if (locationDenied) {
+                    Text(
+                        text = "No se ha podido obtener tu ubicación. Revisa el permiso de " +
+                            "ubicación y que el GPS/ubicación esté activado en el móvil.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(12.dp))
             Button(
-                onClick = { viewModel.search() },
+                onClick = { onSearchClick() },
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Buscar el más barato")
+                Text(if (nearbyRadiusKm != null) "Buscar el más barato cerca de mí" else "Buscar el más barato")
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -167,6 +274,21 @@ private fun ResultCard(state: SearchUiState.Found) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            state.store?.let { store ->
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "📍 %s a %.1f km".format(store.storeName, store.distanceKm),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                if (!store.address.isNullOrBlank()) {
+                    Text(
+                        text = store.address,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }

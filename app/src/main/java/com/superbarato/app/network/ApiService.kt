@@ -7,6 +7,14 @@ interface ApiService {
     @GET("api/v1/cheapest")
     suspend fun getCheapest(@Query("q") query: String): CheapestResponse
 
+    @GET("api/v1/cheapest-nearby")
+    suspend fun getCheapestNearby(
+        @Query("q") query: String,
+        @Query("lat") lat: Double,
+        @Query("lon") lon: Double,
+        @Query("radius_km") radiusKm: Double,
+    ): CheapestNearbyResponse
+
     @GET("api/v1/health")
     suspend fun getHealth(): HealthResponse
 }

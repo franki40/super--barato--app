@@ -1,5 +1,6 @@
 package com.superbarato.app.data
 
+import com.superbarato.app.network.CheapestNearbyResponse
 import com.superbarato.app.network.CheapestResponse
 import com.superbarato.app.network.HealthResponse
 import com.superbarato.app.network.RetrofitClient
@@ -28,6 +29,26 @@ class SearchRepository {
     suspend fun getHealth(): Result<HealthResponse> {
         return try {
             Result.success(RetrofitClient.apiService.getHealth())
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Igual que findCheapest, pero restringido a supermercados con una
+     * tienda física dentro de radiusKm alrededor de (lat, lon).
+     */
+    suspend fun findCheapestNearby(
+        query: String,
+        lat: Double,
+        lon: Double,
+        radiusKm: Double,
+    ): Result<CheapestNearbyResponse> {
+        return try {
+            val response = RetrofitClient.apiService.getCheapestNearby(
+                query.trim(), lat, lon, radiusKm
+            )
+            Result.success(response)
         } catch (e: Exception) {
             Result.failure(e)
         }
