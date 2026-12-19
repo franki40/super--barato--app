@@ -166,25 +166,50 @@ def _run_one_scraper_with_timeout(scraper_cls) -> None:
 
 
 def _save_scrape_payload(scraper_cls, payload: dict) -> None:
-    """Guarda en BD lo que devolvió el proceso hijo, en una sesión corta propia."""
+    """
+    Guarda en BD lo que devolvió el hilo de scraping, en una sesión corta
+    propia. Cada producto se guarda y confirma UNO A UNO (no todo el lote
+    en una sola transacción): así, si un producto concreto choca con algo
+    que la base de datos rechaza (p.ej. un DataError de PostgreSQL por un
+    valor demasiado largo para una columna), solo se pierde ESE producto,
+    no los otros varios cientos ya guardados correctamente en la misma
+    ejecución. Se vio un caso real con Consum el 19/12/2026: un fallo a
+    mitad de guardar deshacía los 623 productos de golpe y, además, nunca
+    llegaba a actualizar /api/v1/health, dejando esa cadena con pinta de
+    "congelada" aunque el scraper en sí funcionara perfectamente.
+    """
     db = SessionLocal()
     try:
         supermarket = _get_or_create_supermarket(db, scraper_cls.code, scraper_cls.display_name)
-        total_found = 0
+        total_saved = 0
+        save_errors: list[str] = []
         for _query, products in payload.get("results", []):
-            total_found += len(products)
             for sp in products:
-                _upsert_product(db, supermarket.id, sp)
-            db.commit()
+                try:
+                    _upsert_product(db, supermarket.id, sp)
+                    db.commit()
+                    total_saved += 1
+                except Exception as exc:  # noqa: BLE001
+                    db.rollback()
+                    logger.exception(
+                        "No se pudo guardar un producto de %s (%r); se omite y "
+                        "se sigue con el resto", scraper_cls.code, getattr(sp, "name", sp),
+                    )
+                    save_errors.append(f"producto {getattr(sp, 'external_id', '?')!r}: {exc!r}")
 
-        errors = payload.get("errors") or []
-        last_error = "; ".join(errors[-3:]) if errors else None
-        _record_status(db, supermarket.id, total_found=total_found, error=last_error)
+        scrape_errors = payload.get("errors") or []
+        all_errors = scrape_errors + save_errors
+        last_error = "; ".join(all_errors[-3:]) if all_errors else None
+        _record_status(db, supermarket.id, total_found=total_saved, error=last_error)
     except Exception:
         logger.exception(
             "Fallo guardando en BD los resultados de %s", scraper_cls.code
         )
         db.rollback()
+        # Aunque haya fallado algo inesperado por encima del guardado
+        # producto a producto, se deja constancia igualmente: así
+        # /api/v1/health nunca se queda con una fecha congelada en silencio.
+        _record_failure(scraper_cls, RuntimeError("fallo guardando en BD los resultados"))
     finally:
         db.close()
 
@@ -278,35 +303,65 @@ def _get_or_create_supermarket(db: Session, code: str, name: str) -> Supermarket
     return sm
 
 
+# Debe coincidir con los límites reales de app/models.py. Se repiten aquí
+# a propósito como red de seguridad adicional: aunque una columna tenga
+# el ancho correcto, truncar antes de guardar evita que un supermercado
+# futuro con un campo inesperadamente largo (como pasó con el "description"
+# de Consum) vuelva a tirar un guardado por un DataError de PostgreSQL.
+_MAX_LEN = {
+    "name": 300,
+    "normalized_name": 300,
+    "brand": 150,
+    "unit_size": 255,
+    "url": 500,
+    "image_url": 500,
+    "external_id": 150,
+}
+
+
+def _truncate(value: str | None, field: str) -> str | None:
+    if value is None:
+        return None
+    limit = _MAX_LEN[field]
+    return value[:limit] if len(value) > limit else value
+
+
 def _upsert_product(db: Session, supermarket_id: int, sp) -> None:
-    normalized = normalize_product_name(sp.name)
+    normalized = _truncate(normalize_product_name(sp.name), "normalized_name")
+    name = _truncate(sp.name, "name")
+    brand = _truncate(sp.brand, "brand")
+    unit_size = _truncate(sp.unit_size, "unit_size")
+    url = _truncate(sp.url, "url")
+    image_url = _truncate(sp.image_url, "image_url")
+    external_id = _truncate(sp.external_id, "external_id")
+
     existing = (
         db.query(Product)
-        .filter_by(supermarket_id=supermarket_id, external_id=sp.external_id)
+        .filter_by(supermarket_id=supermarket_id, external_id=external_id)
         .first()
     )
     if existing:
-        existing.name = sp.name
+        existing.name = name
         existing.normalized_name = normalized
-        existing.brand = sp.brand
-        existing.unit_size = sp.unit_size
+        existing.brand = brand
+        existing.unit_size = unit_size
         existing.price = sp.price
         existing.price_per_unit = sp.price_per_unit
-        existing.url = sp.url
-        existing.image_url = sp.image_url
+        existing.url = url
+        existing.image_url = image_url
         existing.last_updated = dt.datetime.utcnow()
     else:
         db.add(
             Product(
                 supermarket_id=supermarket_id,
-                external_id=sp.external_id,
-                name=sp.name,
+                external_id=external_id,
+                name=name,
                 normalized_name=normalized,
-                brand=sp.brand,
-                unit_size=sp.unit_size,
+                brand=brand,
+                unit_size=unit_size,
                 price=sp.price,
                 price_per_unit=sp.price_per_unit,
-                url=sp.url,
-                image_url=sp.image_url,
+                url=url,
+                image_url=image_url,
             )
         )
