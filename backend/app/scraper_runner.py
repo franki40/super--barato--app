@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
-import multiprocessing as mp
+import queue
+import threading
 import traceback
 
 from sqlalchemy.orm import Session
@@ -24,38 +25,35 @@ logger = logging.getLogger(__name__)
 
 _last_run: dt.datetime | None = None
 
-# Tiempo máximo que se deja a UN supermercado antes de matar su proceso y
-# seguir con el resto. Historial de por qué esto existe: el 17-18/12/2026
-# se comprobó que Dia (y a veces Lidl) pueden colgar una petición de red
-# indefinidamente (muy probablemente resolución DNS que no respeta ningún
-# timeout configurado en httpx). Un primer intento con threading.Thread +
-# join(timeout=...) NO fue suficiente: un hilo de Python no se puede matar
-# de verdad, así que el hilo colgado se queda vivo para siempre, con su
-# conexión a la base de datos abierta y sin liberar — cada ciclo (cada 3h)
-# se filtraba una conexión más hasta agotar el pool de conexiones, momento
-# en el que incluso el intento de REGISTRAR el fallo se quedaba esperando
-# una conexión libre, bloqueando el resto del bucle (así es como Dia podía
-# llegar a bloquear también a Lidl, aunque Eroski, que va después en la
-# lista, siguiera actualizándose con normalidad en ciclos posteriores).
+# Tiempo máximo que se deja a UN supermercado antes de abandonarlo y seguir
+# con el resto. Historia de por qué esto existe y cómo ha ido cambiando
+# (17-19/12/2026):
 #
-# La solución real es ejecutar cada scraper en su propio PROCESO (no hilo):
-# un proceso sí se puede matar de verdad (SIGTERM/SIGKILL), liberando todos
-# sus recursos del sistema operativo (sockets, resolución DNS en curso,
-# etc.) de forma garantizada. Además, el proceso hijo NUNCA toca la base de
-# datos: solo hace peticiones de red y devuelve los resultados por una
-# cola; es el proceso principal quien guarda en BD, con su propia sesión
-# de corta duración. Así, aunque un hijo se cuelgue y haya que matarlo, no
-# puede dejar ninguna conexión a BD abierta.
+# 1) Dia (y a veces Lidl) pueden colgar una petición de red indefinidamente
+#    (muy probablemente resolución DNS que no respeta ningún timeout
+#    configurado en httpx).
+# 2) Un primer intento con threading.Thread + join(timeout) no bastó porque
+#    cada hilo abría su PROPIA sesión de BD; un hilo colgado para siempre
+#    dejaba esa conexión abierta sin liberar, y cada ciclo (cada 3h) se
+#    filtraba una conexión más hasta agotar el pool, momento en el que
+#    hasta el código que intentaba REGISTRAR el fallo se quedaba esperando
+#    una conexión libre, bloqueando el resto del bucle.
+# 3) Se cambió a multiprocessing (un proceso por supermercado, que sí se
+#    puede matar de verdad). Esto resolvió la fuga de conexiones, pero
+#    reveló un problema nuevo: en el plan gratuito de Render (CPU/RAM muy
+#    limitadas), arrancar un intérprete de Python nuevo por cada
+#    supermercado es tan lento que incluso Mercadona (que siempre había
+#    funcionado al instante) empezó a agotar el timeout de 90s.
+# 4) Solución actual: volver a un hilo por supermercado (mucho más barato
+#    que un proceso — no hay que arrancar un intérprete nuevo), pero sin
+#    repetir el error de 2017-12-18: el hilo (ver app/scrape_worker.py)
+#    JAMÁS abre una sesión de BD ni importa nada de la base de datos; solo
+#    hace peticiones de red y deja el resultado en una queue.Queue. Si no
+#    termina a tiempo, se abandona (Python no puede matar un hilo de
+#    verdad) pero, al no haber tocado nunca la BD, no puede dejar ninguna
+#    conexión colgada — como mucho, un hilo "zombi" consumiendo algo de
+#    memoria hasta que el contenedor se reinicie en el próximo despliegue.
 PER_SCRAPER_TIMEOUT_SECONDS = 90
-
-# "spawn" en vez del "fork" por defecto en Linux: fork duplica el proceso
-# tal cual está en memoria, incluyendo locks internos que puedan estar
-# tomados por otros hilos (el scheduler, el logging...) en el momento exacto
-# de bifurcar, lo cual puede producir cuelgues del propio hijo por un
-# deadlock on-fork. spawn arranca un intérprete de Python nuevo y limpio,
-# más lento (~cientos de ms) pero sin ese riesgo — irrelevante aquí porque
-# esto se ejecuta en background cada varias horas, no en cada petición.
-_mp_context = mp.get_context("spawn")
 
 
 def get_last_run() -> dt.datetime | None:
@@ -88,60 +86,46 @@ def run_full_scrape() -> None:
 
 
 def _run_one_scraper_with_timeout(scraper_cls) -> None:
-    queue = _mp_context.Queue()
-    process = _mp_context.Process(
+    result_queue: "queue.Queue[dict]" = queue.Queue(maxsize=1)
+    thread = threading.Thread(
         target=scrape_worker,
-        args=(scraper_cls.code, queue),
+        args=(scraper_cls.code, result_queue),
         daemon=True,
         name=f"scraper-{scraper_cls.code}",
     )
     try:
-        process.start()
+        thread.start()
     except Exception as exc:  # noqa: BLE001
-        # P.ej. "Cannot allocate memory" si el plan gratuito de Render no
-        # tiene RAM libre para arrancar otro intérprete de Python en ese
-        # momento. No hay proceso que matar; solo queda dejar constancia.
         _record_failure(
             scraper_cls,
-            RuntimeError(f"no se pudo arrancar el proceso de scraping: {exc!r}"),
+            RuntimeError(f"no se pudo arrancar el hilo de scraping: {exc!r}"),
         )
         return
 
-    process.join(timeout=PER_SCRAPER_TIMEOUT_SECONDS)
+    thread.join(timeout=PER_SCRAPER_TIMEOUT_SECONDS)
 
-    if process.is_alive():
+    if thread.is_alive():
         logger.error(
-            "El scraper de %s no terminó en %ss; se mata el proceso y se "
-            "continúa con el resto", scraper_cls.code, PER_SCRAPER_TIMEOUT_SECONDS,
+            "El scraper de %s no terminó en %ss; se abandona el hilo (sigue "
+            "vivo en segundo plano, pero nunca toca la BD) y se continúa "
+            "con el resto", scraper_cls.code, PER_SCRAPER_TIMEOUT_SECONDS,
         )
-        process.terminate()
-        process.join(timeout=5)
-        if process.is_alive():
-            process.kill()
-            process.join(timeout=5)
         _record_failure(
             scraper_cls,
             RuntimeError(
                 f"tiempo de espera agotado tras {PER_SCRAPER_TIMEOUT_SECONDS}s "
-                "sin terminar (probable cuelgue de red/DNS); el proceso se "
-                "mató para liberar sus recursos y no bloquear el resto"
+                "sin terminar (probable cuelgue de red/DNS); se abandona el "
+                "hilo y se sigue con el resto"
             ),
         )
         return
 
-    if process.exitcode not in (0, None):
-        _record_failure(
-            scraper_cls,
-            RuntimeError(f"el proceso de scraping terminó con código {process.exitcode}"),
-        )
-        return
-
     try:
-        payload = queue.get_nowait()
+        payload = result_queue.get_nowait()
     except Exception as exc:  # noqa: BLE001
         _record_failure(
             scraper_cls,
-            RuntimeError(f"no se pudo leer el resultado del proceso de scraping: {exc!r}"),
+            RuntimeError(f"no se pudo leer el resultado del hilo de scraping: {exc!r}"),
         )
         return
 
