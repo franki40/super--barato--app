@@ -17,10 +17,14 @@ un proceso aparte si en el futuro conviniera.
 from __future__ import annotations
 
 from typing import Any
+import logging
+import time
 
 from app.config import settings
 from app.scrapers import ALL_SCRAPERS
 from app.seed_queries import SEED_QUERIES
+
+logger = logging.getLogger(__name__)
 
 
 def scrape_worker(scraper_code: str, result_queue: Any) -> None:
@@ -43,15 +47,31 @@ def scrape_worker(scraper_code: str, result_queue: Any) -> None:
 
     results: list[tuple[str, list]] = []
     errors: list[str] = []
+    logger.info("SCRAPE [%s]: iniciando %d búsquedas", scraper_code, len(SEED_QUERIES))
     scraper = scraper_cls()
     try:
         for query in SEED_QUERIES:
+            started = time.monotonic()
+            logger.info("SCRAPE [%s]: buscando %r", scraper_code, query)
             try:
                 found = scraper.search(query)
                 results.append((query, found))
+                logger.info(
+                    "SCRAPE [%s]: búsqueda %r completada; productos=%d; duración=%.1fs",
+                    scraper_code, query, len(found), time.monotonic() - started,
+                )
             except Exception as exc:  # noqa: BLE001
                 errors.append(f"{query!r}: {exc}")
+                logger.exception(
+                    "SCRAPE [%s]: error en búsqueda %r tras %.1fs",
+                    scraper_code, query, time.monotonic() - started,
+                )
     finally:
         scraper.close()
 
+    total_products = sum(len(products) for _, products in results)
+    logger.info(
+        "SCRAPE [%s]: trabajador terminado; productos=%d; búsquedas_con_error=%d",
+        scraper_code, total_products, len(errors),
+    )
     result_queue.put({"results": results, "errors": errors})
