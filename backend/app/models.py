@@ -33,7 +33,12 @@ class Product(Base):
     name = Column(String(300), nullable=False)          # nombre tal cual lo da el super
     normalized_name = Column(String(300), index=True)    # nombre limpiado para matching
     brand = Column(String(150), nullable=True)
-    unit_size = Column(String(50), nullable=True)        # ej: "1L", "500g"
+    # Antes String(50): algunos supermercados (p.ej. Consum, vía su API JSON)
+    # devuelven aquí una descripción más larga que "1L"/"500g", lo que
+    # provocaba un DataError de PostgreSQL ("value too long for type
+    # character varying(50)") al guardar y perdía el lote entero de
+    # productos de esa ejecución. Se amplía con margen de sobra.
+    unit_size = Column(String(255), nullable=True)        # ej: "1L", "500g"
     price = Column(Float, nullable=False)                # precio actual en euros
     price_per_unit = Column(Float, nullable=True)        # ej: €/kg o €/L si se puede calcular
     url = Column(String(500), nullable=True)
