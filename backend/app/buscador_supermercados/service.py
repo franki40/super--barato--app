@@ -10,12 +10,11 @@ from typing import Any
 from app.scrapers.base import BaseScraper
 from app.scrapers.mercadona import MercadonaScraper
 from app.scrapers.consum import ConsumScraper
-from app.buscador_supermercados.lidl_api import LidlApiSearch
 
 logger = logging.getLogger(__name__)
 # No se modifican los scrapers de Mercadona ni Consum.
 SEARCHERS: tuple[type[BaseScraper], ...] = (
-    MercadonaScraper, ConsumScraper, LidlApiSearch
+    MercadonaScraper, ConsumScraper
 )
 
 
