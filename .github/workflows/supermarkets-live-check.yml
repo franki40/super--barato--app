@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "backend/scripts/supermarkets_valencia_live_test.py"
+      - "backend/app/buscador_supermercados/service.py"
       - "backend/scripts/mercadona_raw_diagnostic.py"
       - ".github/workflows/supermarkets-live-check.yml"
 
