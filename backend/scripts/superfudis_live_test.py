@@ -21,9 +21,9 @@ HEADERS = {
 }
 
 def main() -> None:
-    print("PRUEBA SUPERFUDIS: una única petición, dentro del límite publicado.")
+    print("PRUEBA SUPERFUDIS: una única petición, con espera máxima de 60 segundos.")
     try:
-        response = httpx.post(URL, json=PAYLOAD, headers=HEADERS, timeout=30.0)
+        response = httpx.post(URL, json=PAYLOAD, headers=HEADERS, timeout=60.0)
     except httpx.HTTPError as exc:
         print(f"ERROR_CONEXION={type(exc).__name__}: {exc}")
         return
