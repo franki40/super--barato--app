@@ -6,6 +6,7 @@ on:
       - prueba/lidl-api
     paths:
       - "backend/scripts/dia_live_test.py"
+      - "backend/scripts/superfudis_live_test.py"
       - "backend/requirements.txt"
       - ".github/workflows/dia-live-test.yml"
 
@@ -26,5 +27,5 @@ jobs:
           python -m pip install --upgrade pip
           pip install httpx==0.27.2
 
-      - name: Consultar API de Dia (sin base de datos)
-        run: python backend/scripts/dia_live_test.py
+      - name: Consultar API pública de Superfudis (sin base de datos)
+        run: python backend/scripts/superfudis_live_test.py
