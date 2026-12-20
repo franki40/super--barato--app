@@ -1,18 +1,13 @@
-"""Diagnóstico aislado de categorías en las 16 búsquedas base de Lidl.
-
-Consulta la API pública y cuenta las categorías devueltas. No usa DB,
-no modifica el scraper principal y no aplica filtros a los resultados.
-"""
+"""Prueba aislada de parámetros de categoría en la API de búsqueda Lidl."""
 from __future__ import annotations
 
 import time
-from collections import Counter
 from typing import Any
 
 import httpx
 
-SEARCH_URL = "https://www.lidl.es/q/api/search"
-BASE_PARAMS = {
+URL = "https://www.lidl.es/q/api/search"
+BASE = {
     "assortment": "ES",
     "locale": "es_ES",
     "version": "v2.0.0",
@@ -24,85 +19,56 @@ HEADERS = {
     "Accept-Language": "es-ES,es;q=0.9",
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
 }
-SEED_QUERIES = [
-    "leche entera", "huevos", "aceite de oliva", "pan de molde",
-    "pasta", "arroz", "tomate frito", "pollo", "platano",
-    "manzana", "yogur natural", "queso", "atun en lata",
-    "cafe molido", "azucar", "agua mineral",
+# Valores observados en la respuesta real de Lidl: Food y F+V.
+TESTS = [
+    ("category", "Food"),
+    ("category", "F+V"),
+    ("categoryId", "Food"),
+    ("categoryId", "F+V"),
+    ("categoryIds", "Food"),
+    ("categoryIds", "F+V"),
+    ("worldOfNeeds", "17"),
+    ("worldOfNeeds", "1742"),
+    ("category", "1742"),
+    ("category", "174210"),
 ]
+QUERIES = ["pollo", "platano", "aceite de oliva"]
 
 
-def short(value: Any, limit: int = 500) -> str:
-    text = repr(value)
-    return text if len(text) <= limit else text[:limit] + "..."
-
-
-def product_fields(item: dict[str, Any]) -> tuple[str, str, str]:
-    grid = item.get("gridbox") or {}
-    data = grid.get("data") or {}
-    title = str(data.get("title") or data.get("fullTitle") or "")
-    price_obj = data.get("price") or {}
-    price = price_obj.get("price") if isinstance(price_obj, dict) else None
-    category = data.get("category")
-    if isinstance(category, dict):
-        category = category.get("name") or category.get("title") or short(category)
-    return title, str(price), str(category or "(sin categoría directa)")
+def get_title(item: dict[str, Any]) -> str:
+    data = (item.get("gridbox") or {}).get("data") or {}
+    return str(data.get("title") or data.get("fullTitle") or "(sin título)")
 
 
 def main() -> int:
     errors = 0
-    total = 0
-    with httpx.Client(timeout=30.0, follow_redirects=True) as client:
-        for query in SEED_QUERIES:
-            try:
-                response = client.get(
-                    SEARCH_URL, params=dict(BASE_PARAMS, q=query), headers=HEADERS
-                )
-                response.raise_for_status()
-                payload = response.json()
-                items = payload.get("items") or []
-                total += len(items)
-                counts: Counter[str] = Counter()
-                food_count = 0
-                print(
-                    f"\nCONSULTA: {query!r} | HTTP {response.status_code} "
-                    f"| numFound={payload.get('numFound')} | items={len(items)}",
-                    flush=True,
-                )
-                for item in items:
-                    title, price, category = product_fields(item)
-                    counts[category] += 1
-                    if category.lower() == "food":
-                        food_count += 1
-                print(f"RESUMEN CATEGORÍAS: {dict(counts.most_common())}", flush=True)
-                print(f"MARCADOS FOOD: {food_count}/{len(items)}", flush=True)
-                for item in items[:5]:
-                    title, price, category = product_fields(item)
+    with httpx.Client(timeout=30, follow_redirects=True) as client:
+        for query in QUERIES:
+            for param, value in TESTS:
+                params = dict(BASE, q=query)
+                params[param] = value
+                try:
+                    response = client.get(URL, params=params, headers=HEADERS)
+                    response.raise_for_status()
+                    payload = response.json()
+                    items = payload.get("items") or []
+                    titles = " | ".join(get_title(x) for x in items[:4])
                     print(
-                        f"  PRODUCTO: {title} | precio={price} | categoría={category}",
+                        f"QUERY={query!r} PARAM={param} VALUE={value!r} "
+                        f"HTTP={response.status_code} numFound={payload.get('numFound')} "
+                        f"items={len(items)} EJEMPLOS={titles}",
                         flush=True,
                     )
-                if items:
-                    first = items[0]
-                    grid = first.get("gridbox") or {}
-                    data = grid.get("data") or {}
-                    meta = grid.get("meta") or {}
-                    keyfacts = data.get("keyfacts") or {}
+                except Exception as exc:
+                    errors += 1
                     print(
-                        "  CAMPOS DIAGNÓSTICO: "
-                        f"data={sorted(data.keys())}; "
-                        f"meta={sorted(meta.keys())}; "
-                        f"keyfacts={short(keyfacts)}",
+                        f"ERROR query={query!r} {param}={value!r}: "
+                        f"{type(exc).__name__}: {exc}",
                         flush=True,
                     )
-            except Exception as exc:
-                errors += 1
-                print(f"ERROR en {query!r}: {type(exc).__name__}: {exc}", flush=True)
-            time.sleep(0.35)
-
-    print(f"\nTOTAL PRODUCTOS (incluye duplicados): {total}", flush=True)
-    print(f"ERRORES TÉCNICOS: {errors}", flush=True)
-    print("PRUEBA AISLADA: sin DB y sin cambios en el scraper principal.", flush=True)
+                time.sleep(0.2)
+    print(f"ERRORES TÉCNICOS={errors}", flush=True)
+    print("PRUEBA AISLADA: sin DB ni cambios en el scraper principal.", flush=True)
     return 1 if errors else 0
 
 
