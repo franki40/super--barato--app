@@ -4,7 +4,7 @@ import json
 import os
 import subprocess
 
-STORES = ("aldi", "masymas", "ametller", "bonpreu")
+STORES = ("aldi", "masymas", "ametller", "bonpreu", "eroski")
 QUERIES = (
     "leche entera",
     "huevos",
