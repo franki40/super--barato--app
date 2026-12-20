@@ -1,0 +1,35 @@
+name: Validar fuente abierta tuTándem
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "backend/scripts/tutandem_open_prices_test.py"
+      - ".github/workflows/open-prices-data-check.yml"
+  push:
+    branches:
+      - "prueba/buscador-supermercados"
+    paths:
+      - "backend/scripts/tutandem_open_prices_test.py"
+      - ".github/workflows/open-prices-data-check.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check-open-prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Consultar CSV abierto y validar DIA
+        run: python backend/scripts/tutandem_open_prices_test.py
+      - name: Guardar diagnóstico
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tutandem-open-prices-results
+          path: tutandem-open-prices-results.json
+          if-no-files-found: ignore
