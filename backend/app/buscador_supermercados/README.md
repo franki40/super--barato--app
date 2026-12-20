@@ -5,7 +5,9 @@ Paquete independiente del scraping programado y de la base de datos.
 ## Funcionamiento
 - Recibe un texto de producto, por ejemplo «aceite de oliva».
 - Consulta en paralelo las fuentes habilitadas.
-- Devuelve productos ordenados de menor a mayor precio y errores por supermercado.
+- Filtra resultados cuyo nombre no contenga todos los términos de la búsqueda.
+- Compara por precio por unidad cuando todas las fuentes aportan ese dato; en caso contrario, compara el precio del envase.
+- Devuelve únicamente el producto ganador (o null si no hay coincidencias). No expone la lista de candidatos.
 - No guarda datos, no despliega y no modifica los scrapers existentes.
 
 ## Fuentes de esta primera prueba
