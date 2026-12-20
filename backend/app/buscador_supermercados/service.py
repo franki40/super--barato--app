@@ -138,7 +138,7 @@ def search_supermarkets(query: str, postal_code: str | None = None) -> dict[str,
     ]
     if comparable:
         winner = min(comparable, key=lambda item: item["price_per_unit"])
-        comparison_basis = f"€/\u007bexpected_unit\u007d"
+        comparison_basis = "€/" + expected_unit
     else:
         winner = None
         comparison_basis = None
