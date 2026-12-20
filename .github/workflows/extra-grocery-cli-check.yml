@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "backend/scripts/extra_grocery_cli_test.py"
+      - "backend/scripts/masymas_fornes_api_test.py"
       - ".github/workflows/extra-grocery-cli-check.yml"
   push:
     branches:
