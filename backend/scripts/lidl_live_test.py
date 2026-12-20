@@ -1,8 +1,8 @@
-"""Diagnóstico en vivo de categorías de Lidl para las 16 búsquedas.
+"""Diagnóstico y simulación de filtro de categorías de Lidl.
 
-Consulta directamente la API JSON para conservar el objeto original y descubrir
-la estructura de categoría. No importa ni modifica el scraper de producción y
-no utiliza base de datos.
+Consulta directamente la API JSON de Lidl para conservar los datos originales,
+identificar la categoría de alimentación y medir el resultado de filtrarla.
+No modifica el scraper de producción ni utiliza base de datos.
 
 Ejecutar desde la raíz:
     python backend/scripts/lidl_live_test.py
@@ -44,13 +44,12 @@ def compact(value: Any, limit: int = 180) -> str:
 
 
 def find_category_fields(value: Any, path: str = "item") -> list[tuple[str, Any]]:
-    """Devuelve todos los campos cuyo nombre sugiera categoría, con su ruta."""
+    """Devuelve campos cuyo nombre sugiera categoría, con su ruta."""
     found: list[tuple[str, Any]] = []
     if isinstance(value, dict):
         for key, child in value.items():
             child_path = f"{path}.{key}"
-            normalized = str(key).casefold().replace("_", "")
-            if "categor" in normalized:
+            if "categor" in str(key).casefold().replace("_", ""):
                 found.append((child_path, child))
             found.extend(find_category_fields(child, child_path))
     elif isinstance(value, list):
@@ -59,9 +58,35 @@ def find_category_fields(value: Any, path: str = "item") -> list[tuple[str, Any]
     return found
 
 
+def product_data(item: dict[str, Any]) -> dict[str, Any]:
+    gridbox = item.get("gridbox") or {}
+    data = gridbox.get("data") or {}
+    return data if isinstance(data, dict) else {}
+
+
 def product_name(item: dict[str, Any]) -> str:
-    data = ((item.get("gridbox") or {}).get("data") or {})
+    data = product_data(item)
     return str(data.get("title") or data.get("fullTitle") or item.get("productId") or "Sin nombre")
+
+
+def food_category(item: dict[str, Any]) -> tuple[bool, str]:
+    """Clasifica alimentación humana usando la ruta primaria de Lidl.
+
+    La raíz 0/17 corresponde a 'Comida y cerca de la comida'. Se excluye
+    expresamente 'Artículos para mascotas', que también cuelga de esa raíz.
+    No se usa el texto 'Food' por sí solo porque también aparece en resultados
+    de comida para animales.
+    """
+    data = product_data(item)
+    keyfacts = data.get("keyfacts") or {}
+    if not isinstance(keyfacts, dict):
+        keyfacts = {}
+    path_code = str(keyfacts.get("wonCategoryPrimaryPath") or "")
+    path_name = str(keyfacts.get("wonCategoryPrimary") or "")
+    if not path_code:
+        return False, path_name or str(data.get("category") or "Sin categoría")
+    is_food = path_code.startswith("0/17/") and "Artículos para mascotas" not in path_name
+    return is_food, path_name or path_code
 
 
 def fetch_query(client: httpx.Client, query: str) -> list[dict[str, Any]]:
@@ -99,8 +124,8 @@ def fetch_query(client: httpx.Client, query: str) -> list[dict[str, Any]]:
 def main() -> int:
     errors = 0
     total_items = 0
-    path_counts: dict[str, Counter[str]] = defaultdict(Counter)
-    path_examples: dict[str, dict[str, str]] = defaultdict(dict)
+    total_food = 0
+    category_counts: Counter[str] = Counter()
 
     with httpx.Client(timeout=30.0, follow_redirects=True) as client:
         for index, query in enumerate(SEED_QUERIES, start=1):
@@ -113,41 +138,50 @@ def main() -> int:
                 continue
 
             total_items += len(items)
-            print(f"  Productos JSON analizados: {len(items)}", flush=True)
-            if not items:
-                print("  AVISO: sin productos.", flush=True)
-                continue
-
-            query_paths: dict[str, Counter[str]] = defaultdict(Counter)
-            query_examples: dict[str, dict[str, str]] = defaultdict(dict)
+            accepted: list[tuple[dict[str, Any], str]] = []
+            rejected_examples: list[tuple[str, str]] = []
             for item in items:
-                name = product_name(item)
-                for path, value in find_category_fields(item):
-                    rendered = compact(value)
-                    query_paths[path][rendered] += 1
-                    query_examples[path].setdefault(rendered, name)
-                    path_counts[path][rendered] += 1
-                    path_examples[path].setdefault(rendered, name)
+                is_food, category = food_category(item)
+                category_counts[category] += 1
+                if is_food:
+                    accepted.append((item, category))
+                elif len(rejected_examples) < 3:
+                    rejected_examples.append((product_name(item), category))
 
-            if not query_paths:
-                print("  No se encontró ningún campo cuyo nombre contenga 'categor'.")
-            else:
-                for path in sorted(query_paths):
-                    print(f"  Campo {path}:")
-                    for value, count in query_paths[path].most_common(8):
-                        print(f"    {count:>3} × {value} | ejemplo: {query_examples[path][value]}")
+            total_food += len(accepted)
+            print(
+                f"  Total devuelto: {len(items)} | alimentación humana: {len(accepted)} "
+                f"| descartados por categoría: {len(items) - len(accepted)}",
+                flush=True,
+            )
+            for item, category in accepted[:3]:
+                data = product_data(item)
+                price_data = data.get("price") or {}
+                price = price_data.get("price") if isinstance(price_data, dict) else None
+                print(
+                    f"  + {product_name(item)} | precio={price if price is not None else '—'} "
+                    f"| categoría={category}",
+                    flush=True,
+                )
+            for name, category in rejected_examples:
+                print(f"  - DESCARTADO: {name} | categoría={category}", flush=True)
+            if not accepted:
+                print("  AVISO: esta búsqueda no devolvió productos de alimentación humana.")
 
             if index < len(SEED_QUERIES):
                 time.sleep(0.5)
 
-    print("\n========== RESUMEN GLOBAL DE CATEGORÍAS ==========")
-    print(f"Búsquedas: {len(SEED_QUERIES)} | productos JSON analizados: {total_items} | errores: {errors}")
-    for path in sorted(path_counts):
-        print(f"\n{path}")
-        for value, count in path_counts[path].most_common(30):
-            print(f"  {count:>4} × {value} | ejemplo: {path_examples[path][value]}")
+    print("\n========== RESUMEN DEL FILTRO DE LIDL ==========")
+    print(f"Búsquedas realizadas: {len(SEED_QUERIES)}")
+    print(f"Productos JSON analizados: {total_items}")
+    print(f"Productos de alimentación humana según ruta 0/17: {total_food}")
+    print(f"Productos descartados por categoría: {total_items - total_food}")
+    print(f"Errores técnicos: {errors}")
+    print("\nCategorías encontradas (top 20):")
+    for category, count in category_counts.most_common(20):
+        print(f"  {count:>4} × {category}")
     print("\nNo se ha conectado ni escrito en ninguna base de datos.")
-    print("Esta prueba solo diagnostica los campos de categoría; todavía no filtra ni modifica el scraper.")
+    print("El filtro solo se ha simulado en este script; el scraper de producción no se ha modificado.")
     return 1 if errors else 0
 
 
