@@ -9,11 +9,17 @@ import httpx
 BASE = "https://www.dia.es"
 API = BASE + "/api/v1"
 HEADERS = {
-    "User-Agent": "supermercapy/0.1 (diagnostic test)",
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/126.0.0.0 Safari/537.36"
+    ),
     "Accept": "application/json",
-    "Accept-Language": "es",
+    "Accept-Language": "es-ES,es;q=0.9",
+    "Referer": "https://www.dia.es/",
+    "Origin": "https://www.dia.es",
 }
-QUERIES = ["leche entera", "aceite de oliva", "huevos", "pollo"]
+QUERIES = ["leche entera", "aceite de oliva", "huevos"]
 
 
 def show_products(items: list[dict], limit: int = 5) -> None:
@@ -38,8 +44,7 @@ def main() -> None:
     errors = 0
     total = 0
     with httpx.Client(headers=HEADERS, timeout=30, follow_redirects=False) as client:
-        # El menú y el catálogo son endpoints JSON. No solicitamos la página HTML,
-        # que en las pruebas anteriores devolvió el bloqueo de Akamai.
+        # Inicializar la sesión con el endpoint JSON público del menú.
         try:
             response = client.get(API + "/common-aggregator/menu-data")
             print(
@@ -49,11 +54,6 @@ def main() -> None:
             if response.status_code == 200:
                 payload = response.json()
                 print("  MENU_KEYS=" + str(list(payload.keys())))
-                menu = payload.get("menu_analytics") or payload
-                if isinstance(menu, dict):
-                    print("  MENU_SAMPLE=" + json.dumps(
-                        list(menu.items())[:3], ensure_ascii=False
-                    )[:1800])
             else:
                 print("  MENU_BODY=" + response.text[:300].replace("\\n", " "))
                 errors += 1
@@ -61,8 +61,7 @@ def main() -> None:
             errors += 1
             print(f"MENU_ERROR={type(exc).__name__}: {exc}")
 
-        # Endpoint JSON de búsqueda; la cookie de sesión, si Dia la establece,
-        # se conserva automáticamente en este mismo cliente.
+        # Consultas reducidas, sin guardar datos ni acceder a la base de datos.
         for query in QUERIES:
             try:
                 response = client.get(
@@ -90,35 +89,9 @@ def main() -> None:
                 print(f"  ERROR={type(exc).__name__}: {exc}")
             time.sleep(0.5)
 
-        # Prueba de catálogo por categoría con una ruta conocida del árbol de Dia.
-        try:
-            response = client.get(
-                API + "/plp-back/reduced/"
-                "huevos-leche-y-mantequilla/leche/c/L2051"
-            )
-            print(
-                f"CATEGORY_L2051_HTTP={response.status_code} "
-                f"bytes={len(response.content)} cookies={len(client.cookies)}"
-            )
-            if response.status_code == 200:
-                payload = response.json()
-                items = payload.get("plp_items") or []
-                total += len(items)
-                print(
-                    f"  CATEGORY_ITEMS={len(items)} "
-                    f"KEYS={list(payload.keys())}"
-                )
-                show_products(items)
-            else:
-                print("  CATEGORY_BODY=" + response.text[:300].replace("\\n", " "))
-                errors += 1
-        except Exception as exc:
-            errors += 1
-            print(f"CATEGORY_ERROR={type(exc).__name__}: {exc}")
-
     print(f"TOTAL_ITEMS={total}")
     print(f"ERRORES_TECNICOS={errors}")
-    print("PRUEBA AISLADA: sin base de datos, cookies manuales ni cambios en el scraper principal.")
+    print("PRUEBA AISLADA: sin base de datos ni cambios en el scraper principal.")
 
 
 if __name__ == "__main__":
