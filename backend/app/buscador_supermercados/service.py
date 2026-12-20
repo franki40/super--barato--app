@@ -55,7 +55,9 @@ def _unit_is_verified(supermarket_code: str, unit_size: str | None, expected_uni
     if expected_unit == "kg":
         return bool(re.search(r"\b\d+(?:[.,]\d+)?\s*(?:kg|kilo|kilos|gr|g)\b", description))
     if expected_unit == "docena":
-        return bool(re.search(r"\b(?:\d+(?:[.,]\d+)?\s*)?(?:dc|docena|docenas)\b", description))
+        # Consum expresa medias docenas como "0,5 Dc"; la normalización
+        # convierte la coma decimal en espacio, por lo que comprobamos la unidad.
+        return bool(re.search(r"\b(?:dc|docena|docenas)\b", description))
     return False
 
 
