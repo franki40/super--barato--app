@@ -13,9 +13,9 @@ Paquete independiente del scraping programado y de la base de datos.
 ## Fuentes de esta primera prueba
 - Mercadona: reutiliza la clase existente de búsqueda sin modificar su archivo.
 - Consum: reutiliza la clase existente de búsqueda sin modificar su archivo.
-- Lidl: API JSON localizada y probada, pero excluida del comparador por ahora: las respuestas mezclan categorías y no aportan unidad/precio por kg o litro verificable.
+- Lidl: API JSON de búsqueda. Sus resultados pasan el mismo filtro de relevancia que las demás fuentes, y su precio por kg/litro se calcula a partir de `price.packaging.text` ("1 l", "200 g"...) SOLO cuando es una cantidad única e inequívoca; se descartan multipacks ("10x15 g") y cantidades aproximadas ("Aprox. 850 g"). Validado en `lidl_integration_live_test.py`: en Valencia (46001), sobre 6 búsquedas habituales, Lidl aporta coincidencias relevantes sin que ninguna gane de forma incorrecta ni se cuele un producto fuera de categoría.
 
-Lidl, Carrefour, DIA y Eroski no se comparan todavía: Lidl no ofrece unidad verificable en la respuesta probada; Carrefour, DIA y Eroski dieron bloqueos o no devolvieron fichas válidas. Se incorporarán solo tras encontrar una vía estable y permitida.
+Carrefour, DIA y Eroski siguen sin compararse: dieron bloqueo HTTP 403 (anti-bot) tanto en el scraping directo como en la biblioteca pública probada en `extra_supermarkets_valencia_test.py`. Se incorporarán solo tras encontrar una vía estable y permitida, sin saltarse esas protecciones.
 
 ## Uso desde backend
 Importar search_supermarkets desde app.buscador_supermercados.service y pasar el nombre del producto.
