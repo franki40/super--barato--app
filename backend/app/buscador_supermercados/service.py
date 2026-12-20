@@ -32,7 +32,7 @@ def _is_relevant(query: str, product_name: str) -> bool:
     return bool(query_terms) and all(term in name_terms for term in query_terms)
 
 
-def search_supermarkets(query: str) -> dict[str, Any]:
+def search_supermarkets(query: str, postal_code: str | None = None) -> dict[str, Any]:
     """Consulta fuentes en paralelo y devuelve solo el producto ganador."""
     cleaned = " ".join(query.split()) if isinstance(query, str) else ""
     if len(cleaned) < 2:
@@ -40,11 +40,18 @@ def search_supermarkets(query: str) -> dict[str, Any]:
     if len(cleaned) > 100:
         raise ValueError("La búsqueda no puede superar los 100 caracteres.")
 
+    if postal_code is not None and not re.fullmatch(r"\d{5}", postal_code):
+        raise ValueError("El código postal debe tener cinco cifras.")
+
     candidates: list[dict[str, Any]] = []
     errors: list[dict[str, str]] = []
 
     def run_one(searcher_type: type[BaseScraper]):
-        scraper = searcher_type()
+        scraper = (
+            searcher_type(postal_code=postal_code)
+            if searcher_type is MercadonaScraper and postal_code
+            else searcher_type()
+        )
         try:
             return scraper.code, scraper.display_name, scraper.search(cleaned)
         finally:
@@ -96,6 +103,7 @@ def search_supermarkets(query: str) -> dict[str, Any]:
 
     return {
         "query": cleaned,
+        "postal_code": postal_code,
         "cheapest": winner,
         "matches_found": len(candidates),
         "supermarkets_checked": len(SEARCHERS),
