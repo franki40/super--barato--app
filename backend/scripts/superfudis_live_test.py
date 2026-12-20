@@ -11,7 +11,7 @@ PAYLOAD = {
         {"query": "aceite de oliva", "quantity": 1},
         {"query": "huevos", "quantity": 1},
     ],
-    "retailers": ["Mercadona", "Carrefour", "Dia", "Consum", "Eroski"],
+    "retailers": ["Mercadona", "Carrefour", "Dia", "Consum", "Eroski", "El Corte Inglés", "Ahorramás", "BM", "Alcampo"],
     "include_delivery": False,
 }
 HEADERS = {
