@@ -167,3 +167,6 @@ def inspect_coverage() -> None:
 
 if __name__ == "__main__":
     main()
+    inspect_coverage()
+    inspect_detail("aldi", lambda: Aldi.from_postal_code(POSTAL_CODE), "80000")
+    inspect_detail("alcampo", Alcampo, "53540")
