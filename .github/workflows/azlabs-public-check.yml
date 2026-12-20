@@ -24,12 +24,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Comprobar endpoints sin API key
+      - name: Comprobar cobertura y precios con clave privada
+        env:
+          AZLABS_API_KEY: ${{ secrets.AZLABS_API_KEY }}
         run: python backend/scripts/azlabs_public_check.py
       - name: Guardar resultado
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: azlabs-public-check
-          path: azlabs-public-check.json
+          path: azlabs-validation-results.json
           if-no-files-found: ignore
