@@ -1,7 +1,9 @@
-"""Prueba aislada de una clasificación conservadora de resultados Lidl.
+"""Diagnóstico aislado de resultados de búsqueda de Lidl España.
 
-No cambia el scraper de producción ni guarda datos: compara categoría y título,
-y muestra candidatos para revisión antes de plantear cualquier filtro real.
+No cambia el scraper de producción ni guarda datos. Compara el nombre del
+producto con la consulta y registra por separado las distintas pistas de
+categoría que devuelve Lidl. Los resultados son candidatos para revisión,
+no filtros aplicados a la app.
 """
 from __future__ import annotations
 
@@ -14,120 +16,273 @@ from typing import Any
 import httpx
 
 URL = "https://www.lidl.es/q/api/search"
-BASE = {"assortment": "ES", "locale": "es_ES", "version": "v2.0.0", "fetchsize": 60, "offset": 0}
+BASE = {
+    "assortment": "ES",
+    "locale": "es_ES",
+    "version": "v2.0.0",
+    "fetchsize": 60,
+    "offset": 0,
+}
 HEADERS = {
     "Accept": "*/*",
     "Accept-Language": "es-ES,es;q=0.9",
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 Chrome/120.0 Safari/537.36"
+    ),
 }
 QUERIES = [
     "leche entera", "huevos", "aceite de oliva", "pan de molde", "pasta",
     "arroz", "tomate frito", "pollo", "platano", "manzana", "yogur natural",
     "queso", "atun en lata", "cafe molido", "azucar", "agua mineral",
 ]
-# Sinónimos de productos que pueden aparecer con un nombre comercial distinto.
-TERMS = {
-    "leche entera": ("leche",),
-    "huevos": ("huevo",),
-    "aceite de oliva": ("aceite", "oliva"),
-    "pan de molde": ("pan de molde", "pan de sandwich"),
-    "pasta": ("pasta", "lumaconi", "macarron", "espagueti", "penne", "fusilli", "tallarines"),
-    "arroz": ("arroz",),
-    "tomate frito": ("tomate", "salsa de tomate"),
-    "pollo": ("pollo",),
-    "platano": ("platano",),
-    "manzana": ("manzana",),
-    "yogur natural": ("yogur",),
-    "queso": ("queso",),
-    "atun en lata": ("atun",),
-    "cafe molido": ("cafe",),
-    "azucar": ("azucar",),
-    "agua mineral": ("agua",),
-}
 PET_WORDS = ("perro", "perros", "gato", "gatos", "mascota", "mascotas")
-SUGAR_FALSE_POSITIVES = ("carbon", "cola zero", "refresco")
+CATEGORY_PATHS = (
+    "Food", "F+V", "Fruta y verdura", "Alimentación", "Alimentacion",
+)
+RULES = {
+    "leche entera": {
+        "include": (r"\bleche\b",),
+        "exclude": (),
+    },
+    "huevos": {
+        "include": (r"\bhuevos?\b",),
+        "exclude": (),
+    },
+    "aceite de oliva": {
+        "include": (r"\baceite\b", r"\boliva\b"),
+        "exclude": (r"\banchoas?\b", r"\batun\b"),
+    },
+    "pan de molde": {
+        "include": (r"\bpan de molde\b", r"\bpan de sandwich\b"),
+        "exclude": (),
+    },
+    "pasta": {
+        "include": (
+            r"\bpasta\b", r"\blumaconi\b", r"\bmacarron(?:es)?\b",
+            r"\bespagueti\b", r"\bpenne\b", r"\bfusilli\b",
+            r"\btallarines\b", r"\bespirales\b",
+        ),
+        "exclude": (),
+    },
+    "arroz": {
+        "include": (r"\barroz\b",),
+        "exclude": (r"\bperro\b", r"\bmascota\b", r"\barrocera\b"),
+    },
+    "tomate frito": {
+        "include": (
+            r"\btomate frito\b", r"\bsalsa de tomate\b",
+            r"\btomate triturado\b",
+        ),
+        "exclude": (r"\btriturador(?:a)?\b", r"\bpicadora\b"),
+    },
+    "pollo": {
+        "include": (r"\bpollo\b",),
+        "exclude": (r"\bcaldo de pollo\b", r"\bcomida para\b"),
+    },
+    "platano": {
+        "include": (r"\bplatano(?:s)?\b",),
+        "exclude": (),
+    },
+    "manzana": {
+        "include": (r"\bmanzana(?:s)?\b",),
+        "exclude": (r"\bpato\b", r"\bmousse\b"),
+    },
+    "yogur natural": {
+        "include": (r"\byogur(?:es)?\b",),
+        "exclude": (),
+    },
+    "queso": {
+        "include": (r"\bqueso(?:s)?\b",),
+        "exclude": (),
+    },
+    "atun en lata": {
+        "include": (r"\batun\b",),
+        "exclude": (),
+    },
+    "cafe molido": {
+        "include": (
+            r"\bcafe molido\b", r"\bcafe natural molido\b",
+            r"\bcafe en grano\b",
+        ),
+        "exclude": (
+            r"\bcafetera\b", r"\bmolinillo\b", r"\bmaquina espresso\b",
+        ),
+    },
+    "azucar": {
+        "include": (r"\bazucar\b",),
+        "exclude": (r"\bcarbon\b", r"\bcola zero\b", r"\brefresco\b"),
+    },
+    "agua mineral": {
+        "include": (r"\bagua mineral\b", r"\bagua natural\b"),
+        "exclude": (r"\bagua micelar\b", r"\blimpiador\b"),
+    },
+}
 
 
 def norm(value: Any) -> str:
     raw = str(value or "").casefold()
-    raw = "".join(c for c in unicodedata.normalize("NFD", raw) if unicodedata.category(c) != "Mn")
+    raw = "".join(
+        c for c in unicodedata.normalize("NFD", raw)
+        if unicodedata.category(c) != "Mn"
+    )
     return re.sub(r"[^a-z0-9]+", " ", raw).strip()
 
 
-def text_value(value: Any) -> str:
+def flatten(value: Any) -> str:
     if value is None:
-        return "-"
+        return ""
     if isinstance(value, dict):
-        for key in ("name", "title", "label", "value", "code"):
-            if value.get(key) is not None:
-                return str(value[key])
-        return str(value)
-    if isinstance(value, list):
-        return " > ".join(text_value(x) for x in value[:5])
+        return " ".join(f"{k} {flatten(v)}" for k, v in value.items())
+    if isinstance(value, (list, tuple)):
+        return " ".join(flatten(v) for v in value)
     return str(value)
 
 
-def product_fields(item: dict[str, Any]) -> tuple[str, str, str, str]:
+def product_fields(item: dict[str, Any]) -> dict[str, str]:
     box = item.get("gridbox") or {}
     data = box.get("data") or {}
     meta = box.get("meta") or {}
-    title = str(data.get("title") or data.get("fullTitle") or "(sin título)")
-    brand = text_value(data.get("brand"))
-    price = (data.get("price") or {}).get("price")
-    if price is None:
-        pen = ((data.get("zones") or {}).get("PEN") or {}).get("currentPrice") or {}
-        price = pen.get("price")
-    category = text_value(data.get("category") or meta.get("wonCategoryBreadcrumbs"))
-    if category == "-":
-        category = text_value(((data.get("keyfacts") or {}).get("wonCategoryPrimaryPath")))
-    return title, str(price if price is not None else "-"), brand, category
+    keyfacts = data.get("keyfacts") or {}
+    tracking = item.get("tracking") or {}
+    xpayload = tracking.get("xPayload") or {}
+    price_data = data.get("price") or {}
+    if price_data.get("price") is None:
+        price_data = (
+            ((data.get("zones") or {}).get("PEN") or {}).get("currentPrice")
+            or {}
+        )
+
+    category_fields = {
+        "category": flatten(data.get("category")),
+        "breadcrumbs": flatten(meta.get("wonCategoryBreadcrumbs")),
+        "primary_path": flatten(keyfacts.get("wonCategoryPrimaryPath")),
+        "tracking_category": flatten(xpayload.get("category")),
+        "item_category": flatten((item.get("meta") or {}).get("category")),
+    }
+    category_text = " ".join(v for v in category_fields.values() if v)
+    return {
+        "title": str(data.get("title") or data.get("fullTitle") or "(sin título)"),
+        "price": str(price_data.get("price") if price_data.get("price") is not None else "-"),
+        "brand": flatten(data.get("brand")) or "-",
+        "category_text": category_text,
+        "category_fields": " ; ".join(
+            f"{key}={value or '-'}" for key, value in category_fields.items()
+        ),
+    }
 
 
-def classify(query: str, title: str, price: str, category: str) -> tuple[str, str]:
-    title_n, category_n = norm(title), norm(category)
-    is_food_category = any(tag in category_n for tag in ("food", "f v", "fruta", "verdura"))
-    if not is_food_category:
-        return "DESCARTAR_CATEGORIA", "La categoría no es alimentación"
-    if any(word in title_n for word in PET_WORDS):
-        return "DESCARTAR_MASCOTAS", "El título apunta a comida/uso para mascotas"
-    if query == "azucar" and any(word in title_n for word in SUGAR_FALSE_POSITIVES):
-        return "REVISAR", "Posible falso positivo de azúcar"
-    terms = TERMS[query]
-    if not any(norm(term) in title_n for term in terms):
-        return "REVISAR", "Categoría alimentaria, pero el título no confirma el producto"
-    if price == "-":
-        return "CANDIDATO_SIN_PRECIO", "Coincide el título, pero falta precio"
-    return "CANDIDATO", "Categoría alimentaria y título coincidente"
+def category_status(category_text: str) -> str:
+    value = norm(category_text)
+    if any(norm(tag) in value for tag in CATEGORY_PATHS):
+        return "ALIMENTARIA"
+    if value:
+        return "NO_CONFIRMADA"
+    return "AUSENTE"
+
+
+def title_match(query: str, title: str) -> tuple[bool, str]:
+    value = norm(title)
+    rule = RULES[query]
+    if any(re.search(pattern, value) for pattern in rule["exclude"]):
+        return False, "El título contiene un término excluido para esta búsqueda"
+    matched = [p for p in rule["include"] if re.search(p, value)]
+    if not matched:
+        return False, "El título no confirma el producto buscado"
+    return True, "Coincidencia de nombre: " + ", ".join(matched)
+
+
+def classify(query: str, fields: dict[str, str]) -> tuple[str, str]:
+    title = norm(fields["title"])
+    if any(re.search(rf"\b{re.escape(norm(word))}\b", title) for word in PET_WORDS):
+        return "DESCARTAR_MASCOTAS", "El título apunta a productos para mascotas"
+
+    matches, match_reason = title_match(query, fields["title"])
+    category = category_status(fields["category_text"])
+
+    if matches and category == "ALIMENTARIA":
+        if fields["price"] == "-":
+            return "CANDIDATO_ALIMENTARIO_SIN_PRECIO", match_reason
+        return "CANDIDATO_ALIMENTARIO", match_reason
+    if matches and category != "ALIMENTARIA":
+        if fields["price"] == "-":
+            return "CANDIDATO_NOMBRE_SIN_CATEGORIA_NI_PRECIO", match_reason
+        return "CANDIDATO_NOMBRE_CATEGORIA_PENDIENTE", match_reason
+    if category == "ALIMENTARIA":
+        return "REVISAR_COINCIDENCIA", match_reason
+    return "SIN_COINCIDENCIA_CONFIRMADA", match_reason
 
 
 def main() -> int:
     errors = 0
     total = 0
-    candidate_total = 0
+    candidates_with_price = 0
+    candidates_without_price = 0
+
     with httpx.Client(timeout=30, follow_redirects=True) as client:
         for query in QUERIES:
             try:
-                response = client.get(URL, params=dict(BASE, q=query), headers=HEADERS)
+                response = client.get(
+                    URL, params=dict(BASE, q=query), headers=HEADERS
+                )
                 response.raise_for_status()
                 payload = response.json()
                 items = payload.get("items") or []
                 total += len(items)
                 counts: Counter[str] = Counter()
-                print(f"\nCONSULTA={query!r} HTTP={response.status_code} numFound={payload.get('numFound')} recibidos={len(items)}", flush=True)
+                print(
+                    f"\nCONSULTA={query!r} HTTP={response.status_code} "
+                    f"numFound={payload.get('numFound')} recibidos={len(items)}",
+                    flush=True,
+                )
+
                 for item in items:
-                    title, price, brand, category = product_fields(item)
-                    label, reason = classify(query, title, price, category)
+                    fields = product_fields(item)
+                    label, reason = classify(query, fields)
                     counts[label] += 1
-                    if label in ("CANDIDATO", "CANDIDATO_SIN_PRECIO"):
-                        candidate_total += 1
-                    print(f"  [{label}] {title} | precio={price} | marca={brand} | categoría={category} | {reason}", flush=True)
-                print("RESUMEN=" + " | ".join(f"{k}:{v}" for k, v in counts.items()), flush=True)
+                    if label in (
+                        "CANDIDATO_ALIMENTARIO",
+                        "CANDIDATO_NOMBRE_CATEGORIA_PENDIENTE",
+                    ):
+                        candidates_with_price += 1
+                    if label in (
+                        "CANDIDATO_ALIMENTARIO_SIN_PRECIO",
+                        "CANDIDATO_NOMBRE_SIN_CATEGORIA_NI_PRECIO",
+                    ):
+                        candidates_without_price += 1
+                    print(
+                        f"  [{label}] {fields['title']} | "
+                        f"precio={fields['price']} | marca={fields['brand']} | "
+                        f"categorías=({fields['category_fields']}) | {reason}",
+                        flush=True,
+                    )
+                print(
+                    "RESUMEN=" + " | ".join(
+                        f"{key}:{value}" for key, value in counts.items()
+                    ),
+                    flush=True,
+                )
             except Exception as exc:
                 errors += 1
-                print(f"ERROR consulta={query!r}: {type(exc).__name__}: {exc}", flush=True)
+                print(
+                    f"ERROR consulta={query!r}: {type(exc).__name__}: {exc}",
+                    flush=True,
+                )
             time.sleep(0.25)
-    print(f"\nTOTAL_PRODUCTOS={total} CANDIDATOS_CON_PRECIO={candidate_total} ERRORES_TECNICOS={errors}", flush=True)
-    print("DIAGNÓSTICO EXPERIMENTAL: los candidatos requieren revisión; no se aplica ningún filtro al scraper ni a la app.", flush=True)
+
+    print(
+        f"\nTOTAL_PRODUCTOS={total} "
+        f"CANDIDATOS_CON_PRECIO={candidates_with_price} "
+        f"CANDIDATOS_SIN_PRECIO={candidates_without_price} "
+        f"ERRORES_TECNICOS={errors}",
+        flush=True,
+    )
+    print(
+        "DIAGNÓSTICO EXPERIMENTAL: no se aplica ningún filtro al scraper, "
+        "a la base de datos ni a la app. Las categorías no confirmadas "
+        "quedan pendientes de revisión.",
+        flush=True,
+    )
     return 1 if errors else 0
 
 
