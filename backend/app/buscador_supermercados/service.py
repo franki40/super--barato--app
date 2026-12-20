@@ -79,18 +79,18 @@ def search_supermarkets(query: str) -> dict[str, Any]:
                     "error": str(exc)[:500],
                 })
 
-    # Si todas las fuentes aportan precio por unidad, se compara esa medida.
-    # Si no, se usa el precio del envase y se indica expresamente en la respuesta.
-    comparable_by_unit = bool(candidates) and all(
-        item["price_per_unit"] is not None for item in candidates
-    )
-    if comparable_by_unit:
-        winner = min(candidates, key=lambda item: item["price_per_unit"])
+    # Solo comparamos importes expresados en una unidad de referencia.
+    # No mezclamos precios de envase con precios por kg/litro/unidad.
+    comparable = [
+        item for item in candidates
+        if isinstance(item.get("price_per_unit"), (int, float))
+        and item["price_per_unit"] > 0
+    ]
+    if comparable:
+        winner = min(comparable, key=lambda item: item["price_per_unit"])
         comparison_basis = "price_per_unit"
-    elif candidates:
-        winner = min(candidates, key=lambda item: item["price"])
-        comparison_basis = "pack_price"
     else:
+        # Sin una medida común no es seguro afirmar cuál es el más barato.
         winner = None
         comparison_basis = None
 
