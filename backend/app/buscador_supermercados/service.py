@@ -51,11 +51,11 @@ def _unit_is_verified(supermarket_code: str, unit_size: str | None, expected_uni
 
     description = _normalise(unit_size)
     if expected_unit == "L":
-        return bool(re.search(r"\\b\\d+(?:[.,]\\d+)?\\s*(?:l|litro|litros|ml)\\b", description))
+        return bool(re.search(r"\b\d+(?:[.,]\d+)?\s*(?:l|litro|litros|ml)\b", description))
     if expected_unit == "kg":
-        return bool(re.search(r"\\b\\d+(?:[.,]\\d+)?\\s*(?:kg|kilo|kilos|gr|g)\\b", description))
+        return bool(re.search(r"\b\d+(?:[.,]\d+)?\s*(?:kg|kilo|kilos|gr|g)\b", description))
     if expected_unit == "docena":
-        return bool(re.search(r"\\b(?:\\d+(?:[.,]\\d+)?\\s*)?(?:dc|docena|docenas)\\b", description))
+        return bool(re.search(r"\b(?:\d+(?:[.,]\d+)?\s*)?(?:dc|docena|docenas)\b", description))
     return False
 
 
