@@ -21,6 +21,12 @@ EXPECTED_UNITS = {
     "yogur natural": "kg",
     "aceite oliva": "L",
     "huevos": "docena",
+    "leche semidesnatada": "L",
+    "arroz integral": "kg",
+    "pasta integral": "kg",
+    "yogur natural desnatado": "kg",
+    "aceite girasol": "L",
+    "huevos camperos": "docena",
 }
 
 for query, expected_unit in EXPECTED_UNITS.items():
