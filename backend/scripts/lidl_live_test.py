@@ -33,6 +33,30 @@ QUERY_GROUPS = {
 }
 
 
+def short(value: Any, limit: int = 700) -> str:
+    text = repr(value)
+    return text if len(text) <= limit else text[:limit] + "..."
+
+
+def inspect_fields(item: dict[str, Any]) -> None:
+    grid = item.get("gridbox") or {}
+    data = grid.get("data") or {}
+    meta = grid.get("meta") or {}
+    item_meta = item.get("meta") or {}
+    keyfacts = data.get("keyfacts") or {}
+    tracking = item.get("tracking") or {}
+    print(f"    CAMPOS item={sorted(item.keys())}", flush=True)
+    print(f"    CAMPOS gridbox={sorted(grid.keys())} data={sorted(data.keys())}", flush=True)
+    print(f"    CAMPOS gridbox.meta={sorted(meta.keys())} item.meta={sorted(item_meta.keys())}", flush=True)
+    if keyfacts:
+        print(f"    KEYFACTS: {short(keyfacts)}", flush=True)
+    if tracking:
+        print(f"    TRACKING: {short(tracking.get('xPayload') or tracking)}", flush=True)
+    for key in ("category", "categories", "productType", "productGroup", "assortment", "worldOfNeeds", "wonCategoryPrimaryPath", "wonCategoryBreadcrumbs"):
+        if key in data or key in meta or key in item_meta:
+            print(f"    TAXONOMIA {key}: data={short(data.get(key))} gridmeta={short(meta.get(key))} itemmeta={short(item_meta.get(key))}", flush=True)
+
+
 def item_info(item: dict[str, Any]) -> tuple[str, str, str, list[str]]:
     grid = item.get("gridbox") or {}
     data = grid.get("data") or {}
@@ -67,9 +91,11 @@ def main() -> int:
                     items = payload.get("items") or []
                     total += len(items)
                     print(f"RESULTADO: numFound={payload.get('numFound')} items={len(items)}", flush=True)
-                    for item in items[:8]:
+                    for index, item in enumerate(items[:5]):
                         title, price, direct_category, categories = item_info(item)
                         print(f"  PRODUCTO: {title} | precio={price} | categoria_directa={direct_category!r} | categorias={categories}", flush=True)
+                        if index == 0:
+                            inspect_fields(item)
                 except Exception as exc:
                     errors += 1
                     print(f"ERROR: {type(exc).__name__}: {exc}", flush=True)
