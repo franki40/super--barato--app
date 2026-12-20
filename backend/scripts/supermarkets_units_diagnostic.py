@@ -11,7 +11,8 @@ from app.scrapers.consum import ConsumScraper, _API_URL, _PAGE_SIZE
 QUERIES = (
     "leche entera", "arroz", "pasta", "yogur natural", "aceite oliva", "huevos",
     "pasta integral", "pasta de trigo integral", "espagueti integral",
-    "macarrones integrales", "yogur natural desnatado", "yogur natural 0% MG",
+    "macarrones integrales", "integral", "espaguetis integrales",
+    "macarron integral", "yogur natural desnatado", "yogur natural 0% MG",
 )
 
 
@@ -30,7 +31,10 @@ def mercadona_rows(scraper: MercadonaScraper, query: str) -> list[dict]:
     for hit in response.json().get("hits", []):
         info = hit.get("price_instructions") or {}
         name = hit.get("display_name", "")
-        if query.split()[0].casefold() not in name.casefold():
+        if query == "integral":
+            if not any(term in name.casefold() for term in ("pasta", "espaguet", "macarron", "fideo")):
+                continue
+        elif query.split()[0].casefold() not in name.casefold():
             continue
         rows.append({
             "name": name,
@@ -59,7 +63,10 @@ def consum_rows(scraper: ConsumScraper, query: str) -> list[dict]:
         prices = (product.get("priceData") or {}).get("prices") or []
         value = (prices[0].get("value") or {}) if prices else {}
         name = data.get("name", "")
-        if query.split()[0].casefold() not in name.casefold():
+        if query == "integral":
+            if not any(term in name.casefold() for term in ("pasta", "espaguet", "macarron", "fideo")):
+                continue
+        elif query.split()[0].casefold() not in name.casefold():
             continue
         rows.append({
             "name": name,
