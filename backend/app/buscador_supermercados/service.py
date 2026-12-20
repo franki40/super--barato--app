@@ -25,22 +25,32 @@ def _normalise(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", value).strip()
 
 
+def _expected_unit(query: str) -> str | None:
+    """Unidad común de referencia para categorías cuyo formato está verificado."""
+    first = _normalise(query).split()
+    if not first:
+        return None
+    category = first[0]
+    if category in {"huevo", "huevos"}:
+        return "docena"
+    if category in {"leche", "aceite"}:
+        return "L"
+    if category in {"arroz", "pasta", "yogur"}:
+        return "kg"
+    return None
+
+
 def _is_relevant(query: str, product_name: str) -> bool:
     """Exige que el producto principal coincida, no solo que mencione un ingrediente."""
     query_terms = _normalise(query).split()
     name_terms = _normalise(product_name).split()
     if not query_terms or not name_terms:
         return False
-
-    # El primer término debe identificar el producto; así se descartan, por
-    # ejemplo, salsas que solo mencionan aceite de oliva entre sus ingredientes.
     if name_terms[0] != query_terms[0]:
         return False
     if not all(term in name_terms for term in query_terms):
         return False
 
-    # Si se buscan huevos sin especificar variedad, el resultado por defecto
-    # son huevos de gallina frescos, no huevos de codorniz ni elaborados.
     if query_terms[0] in {"huevo", "huevos"}:
         excluded = {
             "codorniz", "cocido", "cocidos", "chocolate", "sorpresa",
@@ -48,8 +58,10 @@ def _is_relevant(query: str, product_name: str) -> bool:
         }
         if any(term in excluded for term in name_terms):
             return False
-
+    if query_terms[0] == "leche" and "condensada" in name_terms:
+        return False
     return True
+
 
 def _to_float(value: Any) -> float | None:
     """Convierte precios numéricos o texto numérico; descarta valores inválidos."""
@@ -68,10 +80,10 @@ def search_supermarkets(query: str, postal_code: str | None = None) -> dict[str,
         raise ValueError("Escribe al menos dos caracteres para buscar un producto.")
     if len(cleaned) > 100:
         raise ValueError("La búsqueda no puede superar los 100 caracteres.")
-
     if postal_code is not None and not re.fullmatch(r"\d{5}", postal_code):
         raise ValueError("El código postal debe tener cinco cifras.")
 
+    expected_unit = _expected_unit(cleaned)
     candidates: list[dict[str, Any]] = []
     errors: list[dict[str, str]] = []
 
@@ -103,9 +115,8 @@ def search_supermarkets(query: str, postal_code: str | None = None) -> dict[str,
                         "brand": item.brand,
                         "unit_size": item.unit_size,
                         "price": item.price,
-                        # Algunas fuentes devuelven el precio de referencia como texto.
-                        # Lo convertimos aquí sin modificar los scrapers existentes.
                         "price_per_unit": _to_float(item.price_per_unit),
+                        "price_per_unit_unit": expected_unit,
                         "url": item.url,
                         "image_url": item.image_url,
                     })
@@ -117,18 +128,18 @@ def search_supermarkets(query: str, postal_code: str | None = None) -> dict[str,
                     "error": str(exc)[:500],
                 })
 
-    # Solo comparamos importes expresados en una unidad de referencia.
-    # No mezclamos precios de envase con precios por kg/litro/unidad.
+    # Solo se comparan categorías con unidad de referencia conocida.
+    # Si no conocemos la unidad, no declaramos un ganador.
     comparable = [
         item for item in candidates
-        if isinstance(item.get("price_per_unit"), (int, float))
+        if expected_unit is not None
+        and isinstance(item.get("price_per_unit"), (int, float))
         and item["price_per_unit"] > 0
     ]
     if comparable:
         winner = min(comparable, key=lambda item: item["price_per_unit"])
-        comparison_basis = "price_per_unit"
+        comparison_basis = f"€/\u007bexpected_unit\u007d"
     else:
-        # Sin una medida común no es seguro afirmar cuál es el más barato.
         winner = None
         comparison_basis = None
 
