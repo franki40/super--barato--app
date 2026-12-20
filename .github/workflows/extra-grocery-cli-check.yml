@@ -8,12 +8,16 @@ on:
       - "backend/scripts/extra_grocery_cli_test.py"
       - "backend/scripts/masymas_fornes_api_test.py"
       - "backend/scripts/aldi_validation_test.py"
+      - "backend/scripts/tutandem_open_prices_test.py"
       - ".github/workflows/extra-grocery-cli-check.yml"
   push:
     branches:
       - "prueba/buscador-supermercados"
     paths:
       - "backend/scripts/extra_grocery_cli_test.py"
+      - "backend/scripts/masymas_fornes_api_test.py"
+      - "backend/scripts/aldi_validation_test.py"
+      - "backend/scripts/tutandem_open_prices_test.py"
       - ".github/workflows/extra-grocery-cli-check.yml"
 permissions:
   contents: read
@@ -40,6 +44,7 @@ jobs:
           python backend/scripts/extra_grocery_cli_test.py
           python backend/scripts/masymas_fornes_api_test.py
           python backend/scripts/aldi_validation_test.py
+          python backend/scripts/tutandem_open_prices_test.py
       - name: Guardar resultados
         if: always()
         uses: actions/upload-artifact@v4
@@ -49,4 +54,5 @@ jobs:
             extra-grocery-cli-results.json
             masymas-fornes-results.json
             aldi-validation-results.json
+            tutandem-open-prices-results.json
           if-no-files-found: ignore
