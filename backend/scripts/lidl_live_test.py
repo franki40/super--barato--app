@@ -37,6 +37,7 @@ QUERIES = [
     "platano", "platano de canarias", "cafe molido",
     "cafe", "cafe en grano", "cafe natural",
     "cafe soluble", "capsulas de cafe", "capsulas compatibles",
+    "nescafe", "dolce gusto", "nespresso", "cafe descafeinado",
 ]
 PET_WORDS = ("perro", "perros", "gato", "gatos", "mascota", "mascotas")
 CATEGORY_PATHS = (
@@ -166,6 +167,22 @@ RULES = {
             r"\bporta capsulas\b",
         ),
     },
+    "nescafe": {
+        "include": (r"\bnescafe\b",),
+        "exclude": (r"\bcafetera\b", r"\bmolinillo\b"),
+    },
+    "dolce gusto": {
+        "include": (r"\bdolce gusto\b",),
+        "exclude": (r"\bcafetera\b", r"\bsoporte\b", r"\bporta capsulas\b"),
+    },
+    "nespresso": {
+        "include": (r"\bnespresso\b",),
+        "exclude": (r"\bcafetera\b", r"\bsoporte\b", r"\bporta capsulas\b"),
+    },
+    "cafe descafeinado": {
+        "include": (r"\bcafe descafeinado\b", r"\bdescafeinado\b"),
+        "exclude": (r"\bcafetera\b", r"\bmolinillo\b", r"\bmaquina espresso\b"),
+    },
     "azucar": {
         "include": (r"\bazucar\b",),
         "exclude": (r"\bcarbon\b", r"\bcola zero\b", r"\brefresco\b"),
@@ -261,6 +278,10 @@ INSPECT_TERMS = {
     "cafe soluble": ("cafe soluble", "cafe instantaneo"),
     "capsulas de cafe": ("capsulas de cafe",),
     "capsulas compatibles": ("capsulas compatibles", "capsulas dolce gusto", "capsulas nespresso"),
+    "nescafe": ("nescafe",),
+    "dolce gusto": ("dolce gusto",),
+    "nespresso": ("nespresso",),
+    "cafe descafeinado": ("cafe descafeinado", "descafeinado"),
 }
 IDENTIFIER_KEYS = {
     "id", "ean", "gtin", "sku", "productid", "variantid",
