@@ -1,0 +1,22 @@
+name: Diagnóstico técnico de acceso a supermercados
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - diagnostico/user-agent-tiendas
+    paths:
+      - "backend/scripts/diagnose_store_http_access.py"
+      - ".github/workflows/store-http-diagnostic.yml"
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Comprobar respuestas HTTP sin reintentos ni evasión
+        run: python backend/scripts/diagnose_store_http_access.py
