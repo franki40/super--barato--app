@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "backend/scripts/supermarkets_valencia_live_test.py"
+      - "backend/scripts/mercadona_raw_diagnostic.py"
       - ".github/workflows/supermarkets-live-check.yml"
 
 permissions:
@@ -22,7 +23,11 @@ jobs:
           python-version: "3.11"
       - name: Instalar dependencias del backend
         run: pip install -r backend/requirements.txt
-      - name: Buscar leche entera en Valencia (46001)
+      - name: Diagnosticar resultados crudos de Mercadona
+        env:
+          PYTHONPATH: backend
+        run: python backend/scripts/mercadona_raw_diagnostic.py
+      - name: Buscar productos en Valencia (46001)
         env:
           PYTHONPATH: backend
         run: python backend/scripts/supermarkets_valencia_live_test.py
