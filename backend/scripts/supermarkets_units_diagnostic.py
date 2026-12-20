@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import re
+import httpx
 
 from app.scrapers.mercadona import (
     MercadonaScraper, _ALGOLIA_URL, _ALGOLIA_APP_ID, _ALGOLIA_API_KEY,
@@ -80,6 +82,52 @@ def consum_rows(scraper: ConsumScraper, query: str) -> list[dict]:
     return rows
 
 
+def lidl_rows(query: str) -> list[dict]:
+    """Inspecciona campos de formato/unidad de la API JSON, sin activar el comparador."""
+    response = httpx.get(
+        "https://www.lidl.es/q/api/search",
+        params={
+            "q": query, "assortment": "ES", "locale": "es_ES",
+            "version": "v2.0.0", "offset": 0, "fetchsize": 60,
+        },
+        headers={"Accept": "*/*", "Accept-Language": "es-ES,es;q=0.9"},
+        timeout=30,
+    )
+    response.raise_for_status()
+    payload = response.json()
+    rows = []
+    pattern = re.compile(r"(unit|size|weight|volume|quantity|format|pack|measure|reference|price|title|name)", re.I)
+
+    def collect(value, prefix="", depth=0):
+        found = {}
+        if depth > 4 or not isinstance(value, dict):
+            return found
+        for key, child in value.items():
+            path = f"{prefix}.{key}" if prefix else key
+            if pattern.search(key):
+                found[path] = child if not isinstance(child, (dict, list)) else (
+                    list(child.keys()) if isinstance(child, dict) else f"list[{len(child)}]"
+                )
+            if isinstance(child, dict):
+                found.update(collect(child, path, depth + 1))
+        return found
+
+    for item in payload.get("items", []):
+        gridbox = item.get("gridbox") or {}
+        data = gridbox.get("data") or {}
+        title = data.get("title") or data.get("fullTitle") or ""
+        if not title:
+            continue
+        rows.append({
+            "title": title,
+            "price": ((data.get("price") or {}).get("price")
+                      or (((data.get("zones") or {}).get("PEN") or {}).get("currentPrice") or {}).get("price")),
+            "fields": collect(data),
+            "meta_fields": collect(gridbox.get("meta") or {}),
+        })
+    return rows
+
+
 def main() -> None:
     mercadona = MercadonaScraper(postal_code="46001")
     consum = ConsumScraper()
@@ -99,6 +147,15 @@ def main() -> None:
                         f"{type(exc).__name__}: {str(exc)[:300]}"
                     )
             print("UNIDADES_ORIGINALES=" + json.dumps(result, ensure_ascii=False, default=str))
+        for query in ("leche entera", "pasta integral", "yogur natural"):
+            try:
+                print("LIDL_CAMPOS=" + json.dumps({
+                    "query": query, "products": lidl_rows(query)
+                }, ensure_ascii=False, default=str))
+            except Exception as exc:
+                print("LIDL_ERROR=" + json.dumps({
+                    "query": query, "error": f"{type(exc).__name__}: {str(exc)[:300]}"
+                }, ensure_ascii=False))
     finally:
         mercadona.close()
         consum.close()
