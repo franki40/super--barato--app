@@ -8,7 +8,11 @@ from app.scrapers.mercadona import (
 )
 from app.scrapers.consum import ConsumScraper, _API_URL, _PAGE_SIZE
 
-QUERIES = ("leche entera", "arroz", "pasta", "yogur natural", "aceite oliva", "huevos")
+QUERIES = (
+    "leche entera", "arroz", "pasta", "yogur natural", "aceite oliva", "huevos",
+    "pasta integral", "pasta de trigo integral", "espagueti integral",
+    "macarrones integrales", "yogur natural desnatado", "yogur natural 0% MG",
+)
 
 
 def mercadona_rows(scraper: MercadonaScraper, query: str) -> list[dict]:
