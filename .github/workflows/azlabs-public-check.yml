@@ -1,0 +1,37 @@
+name: Comprobar API gratuita de precios
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "backend/scripts/azlabs_public_check.py"
+      - ".github/workflows/azlabs-public-check.yml"
+  push:
+    branches:
+      - "prueba/buscador-supermercados"
+    paths:
+      - "backend/scripts/azlabs_public_check.py"
+      - ".github/workflows/azlabs-public-check.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Comprobar cobertura y precios con clave privada
+        env:
+          AZLABS_API_KEY: ${{ secrets.AZLABS_API_KEY }}
+        run: python backend/scripts/azlabs_public_check.py
+      - name: Guardar resultado
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: azlabs-public-check
+          path: azlabs-validation-results.json
+          if-no-files-found: ignore

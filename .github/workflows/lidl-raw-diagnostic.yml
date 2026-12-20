@@ -1,0 +1,30 @@
+name: Diagnóstico crudo de la API de Lidl
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "backend/scripts/lidl_raw_diagnostic.py"
+      - ".github/workflows/lidl-raw-diagnostic.yml"
+  push:
+    branches:
+      - "prueba/buscador-supermercados"
+    paths:
+      - "backend/scripts/lidl_raw_diagnostic.py"
+      - ".github/workflows/lidl-raw-diagnostic.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lidl-raw-diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar httpx
+        run: pip install httpx
+      - name: Consultar campos crudos de Lidl
+        run: python backend/scripts/lidl_raw_diagnostic.py

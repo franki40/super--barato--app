@@ -1,0 +1,58 @@
+name: Prueba de rutas alternativas de supermercados
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "backend/scripts/extra_grocery_cli_test.py"
+      - "backend/scripts/masymas_fornes_api_test.py"
+      - "backend/scripts/aldi_validation_test.py"
+      - "backend/scripts/tutandem_open_prices_test.py"
+      - ".github/workflows/extra-grocery-cli-check.yml"
+  push:
+    branches:
+      - "prueba/buscador-supermercados"
+    paths:
+      - "backend/scripts/extra_grocery_cli_test.py"
+      - "backend/scripts/masymas_fornes_api_test.py"
+      - "backend/scripts/aldi_validation_test.py"
+      - "backend/scripts/tutandem_open_prices_test.py"
+      - ".github/workflows/extra-grocery-cli-check.yml"
+permissions:
+  contents: read
+jobs:
+  live-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar cliente independiente
+        run: go install github.com/jgalea/grocery-cli/cmd/grocery@latest
+      - name: Probar supermercados alternativos
+        env:
+          GROCERY_ALDI_REGION: pen
+        run: |
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          python backend/scripts/extra_grocery_cli_test.py
+          python backend/scripts/masymas_fornes_api_test.py
+          python backend/scripts/aldi_validation_test.py
+          python backend/scripts/tutandem_open_prices_test.py
+      - name: Guardar resultados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: extra-grocery-cli-results
+          path: |
+            extra-grocery-cli-results.json
+            masymas-fornes-results.json
+            aldi-validation-results.json
+            tutandem-open-prices-results.json
+          if-no-files-found: ignore

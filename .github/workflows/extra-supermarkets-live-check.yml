@@ -1,0 +1,30 @@
+name: Prueba aislada de supermercados adicionales Valencia
+
+on:
+  pull_request:
+    paths:
+      - "backend/scripts/extra_supermarkets_valencia_test.py"
+      - ".github/workflows/extra-supermarkets-live-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  extra-supermarkets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Instalar dependencias
+        run: |
+          pip install -r backend/requirements.txt
+          pip install "git+https://github.com/jtayped/supermercapy.git"
+      - name: Consultar fuentes adicionales
+        env:
+          PYTHONPATH: backend
+        run: python backend/scripts/extra_supermarkets_valencia_test.py
