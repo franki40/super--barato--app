@@ -20,3 +20,14 @@ for query in QUERIES:
     print("RESULTADO_PRUEBA=" + json.dumps(result, ensure_ascii=False, default=str))
     if result["supermarkets_checked"] != 2 or result["postal_code"] != "46001":
         raise SystemExit("La prueba no ha utilizado las dos fuentes y el código postal esperados.")
+    winner = result.get("cheapest")
+    if winner is None:
+        raise SystemExit(f"No se encontró un producto comparable para {query!r}.")
+    winner_name = winner["name"].casefold()
+    if query == "aceite oliva" and not winner_name.lstrip().startswith("aceite"):
+        raise SystemExit(f"Resultado irrelevante para aceite de oliva: {winner['name']}")
+    if query == "huevos" and any(
+        term in winner_name
+        for term in ("codorniz", "cocido", "chocolate", "sorpresa", "claras")
+    ):
+        raise SystemExit(f"Resultado irrelevante para huevos frescos: {winner['name']}")
