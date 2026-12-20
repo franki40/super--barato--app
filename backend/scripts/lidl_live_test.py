@@ -39,7 +39,7 @@ def main() -> int:
 
     try:
         for index, query in enumerate(SEED_QUERIES, start=1):
-            print(f"\\n[{index}/{len(SEED_QUERIES)}] Buscando: {query}", flush=True)
+            print(f"\n[{index}/{len(SEED_QUERIES)}] Buscando: {query}", flush=True)
             try:
                 products = scraper.search(query)
             except Exception as exc:
@@ -76,7 +76,7 @@ def main() -> int:
     finally:
         scraper.close()
 
-    print("\\n========== RESUMEN LIDL ==========")
+    print("\n========== RESUMEN LIDL ==========")
     print(f"Búsquedas realizadas: {len(SEED_QUERIES)}")
     print(f"Productos recibidos en total: {total_products}")
     print(f"Búsquedas con error: {failed_queries}")
@@ -91,5 +91,5 @@ def main() -> int:
     return 0
 
 
-if __(index).name == "__main__":
+if __name__ == "__main__":
     sys.exit(main())
