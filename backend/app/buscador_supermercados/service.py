@@ -32,6 +32,16 @@ def _is_relevant(query: str, product_name: str) -> bool:
     return bool(query_terms) and all(term in name_terms for term in query_terms)
 
 
+def _to_float(value: Any) -> float | None:
+    """Convierte precios numéricos o texto numérico; descarta valores inválidos."""
+    if value is None or value == "":
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def search_supermarkets(query: str, postal_code: str | None = None) -> dict[str, Any]:
     """Consulta fuentes en paralelo y devuelve solo el producto ganador."""
     cleaned = " ".join(query.split()) if isinstance(query, str) else ""
@@ -76,12 +86,7 @@ def search_supermarkets(query: str, postal_code: str | None = None) -> dict[str,
                         "price": item.price,
                         # Algunas fuentes devuelven el precio de referencia como texto.
                         # Lo convertimos aquí sin modificar los scrapers existentes.
-                        "price_per_unit": (
-                            float(item.price_per_unit)
-                            if item.price_per_unit is not None
-                            and str(item.price_per_unit).strip()
-                            else None
-                        ),
+                        "price_per_unit": _to_float(item.price_per_unit),
                         "url": item.url,
                         "image_url": item.image_url,
                     })
