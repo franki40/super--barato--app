@@ -32,7 +32,7 @@ HEADERS = {
     ),
 }
 # Solo consultas que dieron candidatos aprovechables en la prueba anterior.
-QUERIES = ["aceite de oliva", "pasta", "pollo", "manzana", "queso", "platano"]
+QUERIES = ["aceite de oliva", "pasta", "pollo", "manzana", "queso", "platano", "cafe molido"]
 PET_WORDS = ("perro", "perros", "gato", "gatos", "mascota", "mascotas")
 CATEGORY_PATHS = (
     "Food", "F+V", "Fruta y verdura", "Alimentación", "Alimentacion",
@@ -171,6 +171,83 @@ def product_fields(item: dict[str, Any]) -> dict[str, str]:
     }
 
 
+
+# Productos concretos para inspeccionar la estructura real de identificadores.
+INSPECT_TERMS = {
+    "aceite de oliva": ("aceite de oliva virgen extra",),
+    "pasta": ("lumaconi",),
+    "pollo": ("redondo de pollo", "pechuga de pollo"),
+    "manzana": ("manzana golden",),
+    "queso": ("queso manchego", "queso de oveja"),
+    "platano": ("platano de canarias",),
+    "cafe molido": ("molinillo de cafe",),
+}
+IDENTIFIER_KEYS = {
+    "id", "ean", "gtin", "sku", "productid", "variantid",
+    "erpnumber", "productnumber", "articlenumber", "articleid",
+}
+
+
+def identifier_paths(value: Any, prefix: str = "") -> list[str]:
+    """Devuelve rutas de campos identificadores sin volcar el JSON completo."""
+    found: list[str] = []
+    if isinstance(value, dict):
+        for key, child in value.items():
+            path = f"{prefix}.{key}" if prefix else str(key)
+            key_norm = re.sub(r"[^a-z0-9]", "", str(key).casefold())
+            if (
+                key_norm in IDENTIFIER_KEYS
+                or any(token in key_norm for token in ("ean", "gtin", "barcode"))
+            ):
+                if isinstance(child, (str, int, float)) or child is None:
+                    found.append(f"{path}={str(child)[:100]}")
+                elif isinstance(child, (dict, list)):
+                    found.append(f"{path}=<{type(child).__name__}>")
+            found.extend(identifier_paths(child, path))
+    elif isinstance(value, list):
+        for index, child in enumerate(value):
+            found.extend(identifier_paths(child, f"{prefix}[{index}]"))
+    return found
+
+
+def inspect_identifier_structure(query: str, items: list[dict[str, Any]]) -> None:
+    terms = tuple(norm(term) for term in INSPECT_TERMS.get(query, ()))
+    selected = []
+    for item in items:
+        box = item.get("gridbox") or {}
+        data = box.get("data") or {}
+        title = norm(data.get("title") or data.get("fullTitle") or "")
+        product_id = str(item.get("productId") or "")
+        known_sample = query == "cafe molido" and product_id == "100408703001"
+        if known_sample or (terms and any(term in title for term in terms)):
+            selected.append(item)
+        if len(selected) >= 3:
+            break
+
+    print(f"INSPECCION_ID query={query!r} seleccionados={len(selected)}", flush=True)
+    for item in selected:
+        box = item.get("gridbox") or {}
+        data = box.get("data") or {}
+        meta = item.get("meta") or {}
+        title = data.get("title") or data.get("fullTitle") or "(sin título)"
+        print(
+            "  OBJETO="
+            f"title={str(title)[:100]!r} "
+            f"productId={item.get('productId', '-')!r} "
+            f"item_keys={sorted(item.keys())} "
+            f"meta_keys={sorted(meta.keys()) if isinstance(meta, dict) else '-'} "
+            f"gridbox_keys={sorted(box.keys()) if isinstance(box, dict) else '-'} "
+            f"data_keys={sorted(data.keys()) if isinstance(data, dict) else '-'}",
+            flush=True,
+        )
+        paths = identifier_paths(item)
+        print(
+            "  RUTAS_IDENTIFICADOR="
+            + (" | ".join(paths[:40]) if paths else "NINGUNA"),
+            flush=True,
+        )
+
+
 def category_status(category_text: str) -> str:
     value = norm(category_text)
     if any(norm(tag) in value for tag in CATEGORY_PATHS):
@@ -228,6 +305,7 @@ def main() -> int:
                 payload = response.json()
                 items = payload.get("items") or []
                 total += len(items)
+                inspect_identifier_structure(query, items)
                 counts: Counter[str] = Counter()
                 print(
                     f"\nCONSULTA={query!r} HTTP={response.status_code} "
