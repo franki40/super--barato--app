@@ -31,8 +31,12 @@ HEADERS = {
         "AppleWebKit/537.36 Chrome/120.0 Safari/537.36"
     ),
 }
-# Solo consultas que dieron candidatos aprovechables en la prueba anterior.
-QUERIES = ["aceite de oliva", "pasta", "pollo", "manzana", "queso", "platano", "cafe molido"]
+# Consultas de alimentos con candidatos previos y variantes para diagnosticar café/plátano.
+QUERIES = [
+    "aceite de oliva", "pasta", "pollo", "manzana", "queso",
+    "platano", "platano de canarias", "cafe molido",
+    "cafe", "cafe en grano", "cafe natural",
+]
 PET_WORDS = ("perro", "perros", "gato", "gatos", "mascota", "mascotas")
 CATEGORY_PATHS = (
     "Food", "F+V", "Fruta y verdura", "Alimentación", "Alimentacion",
@@ -86,6 +90,10 @@ RULES = {
         "include": (r"\bplatano(?:s)?\b",),
         "exclude": (),
     },
+    "platano de canarias": {
+        "include": (r"\bplatano(?:s)?\b",),
+        "exclude": (),
+    },
     "manzana": {
         "include": (r"\bmanzana(?:s)?\b",),
         "exclude": (r"\bpato\b", r"\bmousse\b"),
@@ -111,6 +119,25 @@ RULES = {
             r"\bcafe molido\b", r"\bcafe natural molido\b",
             r"\bcafe en grano\b",
         ),
+        "exclude": (
+            r"\bcafetera\b", r"\bmolinillo\b", r"\bmaquina espresso\b",
+        ),
+    },
+    "cafe": {
+        "include": (r"\bcafe\b",),
+        "exclude": (
+            r"\bcafetera\b", r"\bmolinillo\b", r"\bmaquina espresso\b",
+            r"\bvaso para cafe\b", r"\btaza de cafe\b",
+        ),
+    },
+    "cafe en grano": {
+        "include": (r"\bcafe en grano\b",),
+        "exclude": (
+            r"\bcafetera\b", r"\bmolinillo\b", r"\bmaquina espresso\b",
+        ),
+    },
+    "cafe natural": {
+        "include": (r"\bcafe natural\b",),
         "exclude": (
             r"\bcafetera\b", r"\bmolinillo\b", r"\bmaquina espresso\b",
         ),
@@ -202,7 +229,11 @@ INSPECT_TERMS = {
     "manzana": ("manzana golden",),
     "queso": ("queso manchego", "queso de oveja"),
     "platano": ("platano de canarias",),
+    "platano de canarias": ("platano de canarias",),
     "cafe molido": ("molinillo de cafe",),
+    "cafe": ("cafe",),
+    "cafe en grano": ("cafe en grano",),
+    "cafe natural": ("cafe natural",),
 }
 IDENTIFIER_KEYS = {
     "id", "ean", "gtin", "sku", "productid", "variantid",
@@ -272,15 +303,32 @@ def inspect_identifier_structure(query: str, items: list[dict[str, Any]]) -> Non
         if norm(title) == norm("Plátano de Canarias"):
             zones = data.get("zones") or {}
             pen = zones.get("PEN") or {}
+            regions_v2 = data.get("regionsV2") or {}
+            regions_prices = data.get("regionsPrices") or {}
+            valencia_regions = {
+                region_key: region
+                for region_key, region in regions_v2.items()
+                if "valencia" in norm(region.get("regionName", ""))
+            }
             print(
                 "  DIAGNOSTICO_PRECIO "
                 f"data.price={str(data.get('price'))[:1200]!r} "
                 f"PEN.currentPrice={str(pen.get('currentPrice'))[:1200]!r} "
-                f"regionsPrices={str(data.get('regionsPrices'))[:1600]!r} "
-                f"regionsV2={str(data.get('regionsV2'))[:1600]!r} "
+                f"valencia_regions={str(valencia_regions)[:2000]!r} "
+                f"regions_prices_keys={sorted(regions_prices.keys())!r} "
                 f"zones_disponibles={sorted(zones.keys()) if isinstance(zones, dict) else '-'}",
                 flush=True,
             )
+            for region_key, region in valencia_regions.items():
+                price_id = str(region.get("regionPriceId") or "")
+                region_price = regions_prices.get(price_id, {})
+                print(
+                    "  PRECIO_REGION_VALENCIA "
+                    f"region_key={region_key!r} region_name={region.get('regionName')!r} "
+                    f"regionPriceId={price_id!r} "
+                    f"precio_regional={str(region_price)[:2400]!r}",
+                    flush=True,
+                )
 
 
 def category_status(category_text: str) -> str:
