@@ -26,11 +26,30 @@ def _normalise(value: str) -> str:
 
 
 def _is_relevant(query: str, product_name: str) -> bool:
-    """Evita elegir accesorios u otros artículos que solo se parezcan a la búsqueda."""
+    """Exige que el producto principal coincida, no solo que mencione un ingrediente."""
     query_terms = _normalise(query).split()
-    name_terms = set(_normalise(product_name).split())
-    return bool(query_terms) and all(term in name_terms for term in query_terms)
+    name_terms = _normalise(product_name).split()
+    if not query_terms or not name_terms:
+        return False
 
+    # El primer término debe identificar el producto; así se descartan, por
+    # ejemplo, salsas que solo mencionan aceite de oliva entre sus ingredientes.
+    if name_terms[0] != query_terms[0]:
+        return False
+    if not all(term in name_terms for term in query_terms):
+        return False
+
+    # Si se buscan huevos sin especificar variedad, el resultado por defecto
+    # son huevos de gallina frescos, no huevos de codorniz ni elaborados.
+    if query_terms[0] in {"huevo", "huevos"}:
+        excluded = {
+            "codorniz", "cocido", "cocidos", "chocolate", "sorpresa",
+            "hilado", "flan", "claras", "bizcocho", "bizcochos",
+        }
+        if any(term in excluded for term in name_terms):
+            return False
+
+    return True
 
 def _to_float(value: Any) -> float | None:
     """Convierte precios numéricos o texto numérico; descarta valores inválidos."""
