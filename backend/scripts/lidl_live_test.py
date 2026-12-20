@@ -269,6 +269,19 @@ def inspect_identifier_structure(query: str, items: list[dict[str, Any]]) -> Non
             flush=True,
         )
 
+        if norm(title) == norm("Plátano de Canarias"):
+            zones = data.get("zones") or {}
+            pen = zones.get("PEN") or {}
+            print(
+                "  DIAGNOSTICO_PRECIO "
+                f"data.price={str(data.get('price'))[:1200]!r} "
+                f"PEN.currentPrice={str(pen.get('currentPrice'))[:1200]!r} "
+                f"regionsPrices={str(data.get('regionsPrices'))[:1600]!r} "
+                f"regionsV2={str(data.get('regionsV2'))[:1600]!r} "
+                f"zones_disponibles={sorted(zones.keys()) if isinstance(zones, dict) else '-'}",
+                flush=True,
+            )
+
 
 def category_status(category_text: str) -> str:
     value = norm(category_text)
