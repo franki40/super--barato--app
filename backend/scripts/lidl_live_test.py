@@ -31,11 +31,8 @@ HEADERS = {
         "AppleWebKit/537.36 Chrome/120.0 Safari/537.36"
     ),
 }
-QUERIES = [
-    "leche entera", "huevos", "aceite de oliva", "pan de molde", "pasta",
-    "arroz", "tomate frito", "pollo", "platano", "manzana", "yogur natural",
-    "queso", "atun en lata", "cafe molido", "azucar", "agua mineral",
-]
+# Solo consultas que dieron candidatos aprovechables en la prueba anterior.
+QUERIES = ["aceite de oliva", "pasta", "pollo", "manzana", "queso", "platano"]
 PET_WORDS = ("perro", "perros", "gato", "gatos", "mascota", "mascotas")
 CATEGORY_PATHS = (
     "Food", "F+V", "Fruta y verdura", "Alimentación", "Alimentacion",
@@ -161,7 +158,9 @@ def product_fields(item: dict[str, Any]) -> dict[str, str]:
         "item_category": flatten((item.get("meta") or {}).get("category")),
     }
     category_text = " ".join(v for v in category_fields.values() if v)
+    item_meta = item.get("meta") or {}
     return {
+        "ean": str(item_meta.get("ean") or item_meta.get("gtin") or "-"),
         "title": str(data.get("title") or data.get("fullTitle") or "(sin título)"),
         "price": str(price_data.get("price") if price_data.get("price") is not None else "-"),
         "brand": flatten(data.get("brand")) or "-",
@@ -252,7 +251,8 @@ def main() -> int:
                         candidates_without_price += 1
                     print(
                         f"  [{label}] {fields['title']} | "
-                        f"precio={fields['price']} | marca={fields['brand']} | "
+                        f"precio={fields['price']} | EAN={fields['ean']} | "
+                        f"marca={fields['brand']} | "
                         f"categorías=({fields['category_fields']}) | {reason}",
                         flush=True,
                     )
