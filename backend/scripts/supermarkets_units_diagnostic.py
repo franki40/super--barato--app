@@ -78,12 +78,19 @@ def main() -> None:
     consum = ConsumScraper()
     try:
         for query in QUERIES:
-            result = {
-                "query": query,
-                "postal_code": "46001",
-                "mercadona": mercadona_rows(mercadona, query),
-                "consum": consum_rows(consum, query),
-            }
+            result = {"query": query, "postal_code": "46001"}
+            for code, fetch_rows, scraper in (
+                ("mercadona", mercadona_rows, mercadona),
+                ("consum", consum_rows, consum),
+            ):
+                try:
+                    result[code] = fetch_rows(scraper, query)
+                except Exception as exc:
+                    # Un fallo puntual no debe impedir diagnosticar las demás búsquedas.
+                    result[code] = []
+                    result.setdefault("errors", {})[code] = (
+                        f"{type(exc).__name__}: {str(exc)[:300]}"
+                    )
             print("UNIDADES_ORIGINALES=" + json.dumps(result, ensure_ascii=False, default=str))
     finally:
         mercadona.close()
