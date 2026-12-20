@@ -1,7 +1,7 @@
-"""Prueba aislada de códigos de categoría en la API de Lidl.
+"""Prueba aislada del filtro de departamento alimentacion en Lidl.
 
-Compara búsqueda normal con category=17 y códigos de subcategoría observados
-en worldOfNeeds. Solo consulta la API: no usa DB ni modifica el scraper.
+Compara búsqueda normal con category=alimentacion para cinco consultas.
+Solo consulta la API: no usa DB ni modifica el scraper.
 """
 from __future__ import annotations
 
@@ -24,9 +24,7 @@ HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
 }
 QUERIES = ["pan de molde", "arroz", "tomate frito", "cafe molido", "aceite de oliva"]
-# 17 = raíz de alimentación; 1742 = aceites/especias/salsas;
-# 174210 = aceites y grasas (códigos observados en worldOfNeeds).
-CATEGORY_CODES = ["17", "1742", "174210"]
+CATEGORY_VALUE = "alimentacion"
 
 
 def item_info(item: dict[str, Any]) -> tuple[str, list[str]]:
@@ -58,7 +56,7 @@ def main() -> int:
     errors = 0
     with httpx.Client(timeout=30.0, follow_redirects=True) as client:
         for query in QUERIES:
-            print(f"\n===== {query} =====", flush=True)
+            print(f"\\n===== {query} =====", flush=True)
             try:
                 base = request(client, query)
                 base_items = base.get("items") or []
@@ -70,23 +68,21 @@ def main() -> int:
                     title, categories = item_info(item)
                     print(f"  BASE PRODUCTO: {title} | worldOfNeeds={categories}", flush=True)
 
-                for code in CATEGORY_CODES:
-                    filtered = request(client, query, code)
-                    items = filtered.get("items") or []
-                    print(
-                        f"CATEGORY {code}: numFound={filtered.get('numFound')} items={len(items)}",
-                        flush=True,
-                    )
-                    for item in items[:5]:
-                        title, categories = item_info(item)
-                        print(f"  FILTRADO: {title} | worldOfNeeds={categories}", flush=True)
-                    time.sleep(0.25)
+                filtered = request(client, query, CATEGORY_VALUE)
+                items = filtered.get("items") or []
+                print(
+                    f"CATEGORY {CATEGORY_VALUE}: numFound={filtered.get('numFound')} items={len(items)}",
+                    flush=True,
+                )
+                for item in items[:8]:
+                    title, categories = item_info(item)
+                    print(f"  FILTRADO: {title} | worldOfNeeds={categories}", flush=True)
             except Exception as exc:
                 errors += 1
                 print(f"ERROR: {type(exc).__name__}: {exc}", flush=True)
             time.sleep(0.5)
 
-    print(f"\nErrores técnicos: {errors}")
+    print(f"\\nErrores técnicos: {errors}")
     print("Prueba aislada: sin base de datos y sin cambios en el scraper de producción.")
     return 1 if errors else 0
 
