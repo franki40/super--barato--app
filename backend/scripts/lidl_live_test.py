@@ -1,7 +1,12 @@
-"""Prueba aislada de parámetros de categoría en la API de búsqueda Lidl."""
+"""Diagnóstico aislado de relevancia y categorías en la API de búsqueda Lidl.
+
+No filtra ni modifica el scraper de producción; solo informa de títulos,
+precios y categorías para evaluar si los resultados corresponden a la consulta.
+"""
 from __future__ import annotations
 
 import time
+from collections import Counter
 from typing import Any
 
 import httpx
@@ -19,56 +24,92 @@ HEADERS = {
     "Accept-Language": "es-ES,es;q=0.9",
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
 }
-# Valores observados en la respuesta real de Lidl: Food y F+V.
-TESTS = [
-    ("category", "Food"),
-    ("category", "F+V"),
-    ("categoryId", "Food"),
-    ("categoryId", "F+V"),
-    ("categoryIds", "Food"),
-    ("categoryIds", "F+V"),
-    ("worldOfNeeds", "17"),
-    ("worldOfNeeds", "1742"),
-    ("category", "1742"),
-    ("category", "174210"),
+QUERIES = [
+    "leche entera", "huevos", "aceite de oliva", "pan de molde",
+    "pasta", "arroz", "tomate frito", "pollo", "platano", "manzana",
+    "yogur natural", "queso", "atun en lata", "cafe molido",
+    "azucar", "agua mineral",
 ]
-QUERIES = ["pollo", "platano", "aceite de oliva"]
 
 
-def get_title(item: dict[str, Any]) -> str:
-    data = (item.get("gridbox") or {}).get("data") or {}
-    return str(data.get("title") or data.get("fullTitle") or "(sin título)")
+def text_value(value: Any) -> str:
+    if value is None:
+        return "-"
+    if isinstance(value, dict):
+        for key in ("name", "title", "label", "value", "code"):
+            if value.get(key) is not None:
+                return str(value[key])
+        return str(value)
+    if isinstance(value, list):
+        return " > ".join(text_value(x) for x in value[:5])
+    return str(value)
+
+
+def product_fields(item: dict[str, Any]) -> tuple[str, str, str, str]:
+    box = item.get("gridbox") or {}
+    data = box.get("data") or {}
+    meta = box.get("meta") or {}
+    title = str(data.get("title") or data.get("fullTitle") or "(sin título)")
+    brand = text_value(data.get("brand"))
+    price_data = data.get("price") or {}
+    price = price_data.get("price")
+    if price is None:
+        zones = data.get("zones") or {}
+        pen = zones.get("PEN") or {}
+        price = (pen.get("currentPrice") or {}).get("price")
+    category = text_value(data.get("category") or meta.get("wonCategoryBreadcrumbs"))
+    if category == "-":
+        keyfacts = data.get("keyfacts") or {}
+        category = text_value(keyfacts.get("wonCategoryPrimaryPath"))
+    return title, str(price if price is not None else "-"), brand, category
 
 
 def main() -> int:
     errors = 0
+    total = 0
     with httpx.Client(timeout=30, follow_redirects=True) as client:
         for query in QUERIES:
-            for param, value in TESTS:
-                params = dict(BASE, q=query)
-                params[param] = value
-                try:
-                    response = client.get(URL, params=params, headers=HEADERS)
-                    response.raise_for_status()
-                    payload = response.json()
-                    items = payload.get("items") or []
-                    titles = " | ".join(get_title(x) for x in items[:4])
-                    print(
-                        f"QUERY={query!r} PARAM={param} VALUE={value!r} "
-                        f"HTTP={response.status_code} numFound={payload.get('numFound')} "
-                        f"items={len(items)} EJEMPLOS={titles}",
-                        flush=True,
-                    )
-                except Exception as exc:
-                    errors += 1
-                    print(
-                        f"ERROR query={query!r} {param}={value!r}: "
-                        f"{type(exc).__name__}: {exc}",
-                        flush=True,
-                    )
-                time.sleep(0.2)
-    print(f"ERRORES TÉCNICOS={errors}", flush=True)
-    print("PRUEBA AISLADA: sin DB ni cambios en el scraper principal.", flush=True)
+            try:
+                response = client.get(URL, params=dict(BASE, q=query), headers=HEADERS)
+                response.raise_for_status()
+                payload = response.json()
+                items = payload.get("items") or []
+                total += len(items)
+                categories: Counter[str] = Counter()
+                food_rows: list[tuple[str, str, str, str]] = []
+                samples: list[tuple[str, str, str, str]] = []
+                for item in items:
+                    row = product_fields(item)
+                    title, price, brand, category = row
+                    low = category.casefold()
+                    if "food" in low or "f+v" in low or "fruta" in low or "verdura" in low:
+                        food_rows.append(row)
+                    categories[category] += 1
+                    if len(samples) < 10:
+                        samples.append(row)
+                print(
+                    f"\nCONSULTA={query!r} HTTP={response.status_code} "
+                    f"numFound={payload.get('numFound')} recibidos={len(items)}",
+                    flush=True,
+                )
+                print("CATEGORÍAS=" + " | ".join(
+                    f"{name}: {count}" for name, count in categories.most_common(8)
+                ), flush=True)
+                print("MUESTRA (hasta 10):", flush=True)
+                for title, price, brand, category in samples:
+                    print(f"  - {title} | precio={price} | marca={brand} | categoría={category}", flush=True)
+                print("CATEGORÍA ALIMENTACIÓN (Food/F+V/fruta/verdura):", flush=True)
+                if food_rows:
+                    for title, price, brand, category in food_rows:
+                        print(f"  - {title} | precio={price} | marca={brand} | categoría={category}", flush=True)
+                else:
+                    print("  - Ningún resultado etiquetado como alimentación", flush=True)
+            except Exception as exc:
+                errors += 1
+                print(f"ERROR consulta={query!r}: {type(exc).__name__}: {exc}", flush=True)
+            time.sleep(0.25)
+    print(f"\nTOTAL_PRODUCTOS={total} ERRORES_TÉCNICOS={errors}", flush=True)
+    print("PRUEBA AISLADA: sin DB y sin cambios en backend/app/scrapers/lidl.py.", flush=True)
     return 1 if errors else 0
 
 
