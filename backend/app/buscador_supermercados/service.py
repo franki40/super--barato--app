@@ -69,7 +69,19 @@ def _is_relevant(query: str, product_name: str) -> bool:
         return False
     if name_terms[0] != query_terms[0]:
         return False
-    if not all(term in name_terms for term in query_terms):
+
+    # "Desnatado" suele aparecer en catálogo como "0% MG".
+    # Solo aceptamos yogur natural con 0% de materia grasa explícito y
+    # descartamos versiones edulcoradas, de sabores o tipo griego.
+    if query_terms[0] == "yogur" and "desnatado" in query_terms:
+        required = [term for term in query_terms if term != "desnatado"]
+        if not all(term in name_terms for term in required):
+            return False
+        if not ("0" in name_terms and "mg" in name_terms):
+            return False
+        if any(term in {"edulcorado", "sabores", "frutas", "liquido", "griego"} for term in name_terms):
+            return False
+    elif not all(term in name_terms for term in query_terms):
         return False
 
     if query_terms[0] in {"huevo", "huevos"}:
