@@ -60,7 +60,12 @@ RULES = {
             r"\bespagueti\b", r"\bpenne\b", r"\bfusilli\b",
             r"\btallarines\b", r"\bespirales\b",
         ),
-        "exclude": (),
+        # Esta consulta corresponde a pasta alimentaria, no a máquinas
+        # ni utensilios que solo mencionan la palabra pasta.
+        "exclude": (
+            r"\bmaquina para pasta\b", r"\bcocedora de pasta\b",
+            r"\barrocera\b", r"\bpalomitas\b",
+        ),
     },
     "arroz": {
         "include": (r"\barroz\b",),
@@ -91,7 +96,11 @@ RULES = {
     },
     "queso": {
         "include": (r"\bqueso(?:s)?\b",),
-        "exclude": (),
+        # Evita dulces y utensilios que contienen la palabra queso.
+        "exclude": (
+            r"\bpalmera\b", r"\btabla de quesos\b",
+            r"\bset de tabla de quesos\b",
+        ),
     },
     "atun en lata": {
         "include": (r"\batun\b",),
@@ -330,15 +339,11 @@ def main() -> int:
                     fields = product_fields(item)
                     label, reason = classify(query, fields)
                     counts[label] += 1
-                    if label in (
-                        "CANDIDATO_ALIMENTARIO",
-                        "CANDIDATO_NOMBRE_CATEGORIA_PENDIENTE",
-                    ):
+                    # Solo contar como candidato válido lo que coincide
+                    # con el nombre y tiene categoría alimentaria confirmada.
+                    if label == "CANDIDATO_ALIMENTARIO":
                         candidates_with_price += 1
-                    if label in (
-                        "CANDIDATO_ALIMENTARIO_SIN_PRECIO",
-                        "CANDIDATO_NOMBRE_SIN_CATEGORIA_NI_PRECIO",
-                    ):
+                    if label == "CANDIDATO_ALIMENTARIO_SIN_PRECIO":
                         candidates_without_price += 1
                     print(
                         f"  [{label}] {fields['title']} | "
