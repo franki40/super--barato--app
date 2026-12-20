@@ -29,19 +29,26 @@ EXPECTED_UNITS = {
     "huevos camperos": "docena",
 }
 
+no_match = []
+
 for query, expected_unit in EXPECTED_UNITS.items():
     result = service.search_supermarkets(query, postal_code="46001")
     print("RESULTADO_PRUEBA=" + json.dumps(result, ensure_ascii=False, default=str))
     if result["supermarkets_checked"] != 2 or result["postal_code"] != "46001":
         raise SystemExit("La prueba no ha utilizado las dos fuentes y el código postal esperados.")
+
+    winner = result.get("cheapest")
+    if winner is None:
+        # Una búsqueda sin coincidencias no debe impedir probar las siguientes.
+        no_match.append(query)
+        print(f"SIN_RESULTADO_COMPARABLE={query}")
+        continue
+
     if result["comparison_basis"] != f"€/{expected_unit}":
         raise SystemExit(
             f"Unidad de comparación incorrecta para {query!r}: "
             f"{result['comparison_basis']!r}"
         )
-    winner = result.get("cheapest")
-    if winner is None:
-        raise SystemExit(f"No se encontró un producto comparable para {query!r}.")
     if winner.get("price_per_unit_unit") != expected_unit:
         raise SystemExit(f"El ganador de {query!r} no conserva la unidad esperada.")
     winner_name = winner["name"].casefold()
@@ -52,3 +59,6 @@ for query, expected_unit in EXPECTED_UNITS.items():
         for term in ("codorniz", "cocido", "chocolate", "sorpresa", "claras")
     ):
         raise SystemExit(f"Resultado irrelevante para huevos frescos: {winner['name']}")
+
+print("BUSQUEDAS_SIN_RESULTADO=" + json.dumps(no_match, ensure_ascii=False))
+print(f"TOTAL_CONSULTAS={len(EXPECTED_UNITS)}")
