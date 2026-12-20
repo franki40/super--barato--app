@@ -6,7 +6,7 @@ Paquete independiente del scraping programado y de la base de datos.
 - Recibe un texto de producto, por ejemplo «aceite de oliva».
 - Consulta en paralelo las fuentes habilitadas.
 - Filtra resultados cuyo nombre no contenga todos los términos de la búsqueda.
-- Compara por precio por unidad cuando todas las fuentes aportan ese dato; en caso contrario, compara el precio del envase.
+- Compara únicamente precios expresados en una unidad de referencia. Si no hay datos comparables, no declara un ganador; nunca mezcla el precio del envase con el precio por kg/litro/unidad.
 - Devuelve únicamente el producto ganador (o null si no hay coincidencias). No expone la lista de candidatos.
 - No guarda datos, no despliega y no modifica los scrapers existentes.
 
