@@ -10,11 +10,12 @@ from typing import Any
 from app.scrapers.base import BaseScraper
 from app.scrapers.mercadona import MercadonaScraper
 from app.scrapers.consum import ConsumScraper
+from app.buscador_supermercados.lidl_api import LidlApiSearch
 
 logger = logging.getLogger(__name__)
 # No se modifican los scrapers de Mercadona ni Consum.
 SEARCHERS: tuple[type[BaseScraper], ...] = (
-    MercadonaScraper, ConsumScraper
+    MercadonaScraper, ConsumScraper, LidlApiSearch
 )
 
 
@@ -45,7 +46,7 @@ def _unit_is_verified(supermarket_code: str, unit_size: str | None, expected_uni
     # confirmó la unidad de referencia de las categorías admitidas.
     if supermarket_code == "mercadona":
         return True
-    if supermarket_code != "consum" or not unit_size:
+    if supermarket_code not in {"consum", "lidl"} or not unit_size:
         return False
 
     description = _normalise(unit_size)

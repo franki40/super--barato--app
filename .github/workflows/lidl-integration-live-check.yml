@@ -1,0 +1,34 @@
+name: Prueba en vivo integración Lidl (Valencia)
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "backend/app/buscador_supermercados/**"
+      - "backend/scripts/lidl_integration_live_test.py"
+      - ".github/workflows/lidl-integration-live-check.yml"
+  push:
+    branches:
+      - "prueba/buscador-supermercados"
+    paths:
+      - "backend/app/buscador_supermercados/**"
+      - "backend/scripts/lidl_integration_live_test.py"
+      - ".github/workflows/lidl-integration-live-check.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lidl-integration-live-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependencias
+        run: pip install -r backend/requirements.txt
+      - name: Ejecutar prueba de integración de Lidl
+        env:
+          PYTHONPATH: backend
+        run: python backend/scripts/lidl_integration_live_test.py
