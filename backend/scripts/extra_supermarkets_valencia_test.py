@@ -165,8 +165,36 @@ def inspect_coverage() -> None:
         }, ensure_ascii=False))
 
 
+def refine_aldi_and_alcampo() -> None:
+    for store, factory, queries in (
+        ("aldi", lambda: Aldi.from_postal_code(POSTAL_CODE),
+         ("huevos frescos", "huevos clase M", "huevos de gallina",
+          "aceite de oliva virgen extra")),
+        ("alcampo", Alcampo, ("huevos de gallina",)),
+    ):
+        try:
+            with factory() as client:
+                for query in queries:
+                    try:
+                        page = client.search_products(query, page_size=20)
+                        for product in list(value(page, "products", ()) or ())[:12]:
+                            emit(store, query, product)
+                    except Exception as exc:
+                        print("EXTRA_REFINED_QUERY_ERROR=" + json.dumps({
+                            "store": store, "query": query,
+                            "error_type": type(exc).__name__,
+                            "error": str(exc)[:300],
+                        }, ensure_ascii=False))
+        except Exception as exc:
+            print("EXTRA_REFINED_STORE_ERROR=" + json.dumps({
+                "store": store, "error_type": type(exc).__name__,
+                "error": str(exc)[:300],
+            }, ensure_ascii=False))
+
+
 if __name__ == "__main__":
     main()
     inspect_coverage()
     inspect_detail("aldi", lambda: Aldi.from_postal_code(POSTAL_CODE), "80000")
     inspect_detail("alcampo", Alcampo, "53540")
+    refine_aldi_and_alcampo()
