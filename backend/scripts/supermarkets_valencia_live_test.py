@@ -14,7 +14,7 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(messag
 # No se modifican los scrapers de Mercadona ni Consum.
 service.SEARCHERS = (MercadonaScraper, ConsumScraper)
 
-QUERIES = ("aceite oliva", "huevos")
+QUERIES = ("leche entera", "arroz", "pasta", "yogur natural", "aceite oliva", "huevos")
 for query in QUERIES:
     result = service.search_supermarkets(query, postal_code="46001")
     print("RESULTADO_PRUEBA=" + json.dumps(result, ensure_ascii=False, default=str))
