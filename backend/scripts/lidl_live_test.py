@@ -33,19 +33,22 @@ QUERY_GROUPS = {
 }
 
 
-def item_info(item: dict[str, Any]) -> tuple[str, str, list[str]]:
+def item_info(item: dict[str, Any]) -> tuple[str, str, str, list[str]]:
     grid = item.get("gridbox") or {}
     data = grid.get("data") or {}
     meta = grid.get("meta") or {}
     title = str(data.get("title") or data.get("fullTitle") or meta.get("fullTitle") or "")
     price_obj = data.get("price") or {}
     price = price_obj.get("price") if isinstance(price_obj, dict) else None
+    direct_category = str(data.get("category") or "")
+    breadcrumbs = meta.get("wonCategoryBreadcrumbs") or []
+    breadcrumb_text = " > ".join(str(x) for x in breadcrumbs) if isinstance(breadcrumbs, list) else str(breadcrumbs)
     worlds = meta.get("worldOfNeeds") or data.get("worldOfNeeds") or []
     categories = []
     for world in worlds:
         if isinstance(world, dict):
             categories.append(f"{world.get('code')}:{world.get('name')}")
-    return title, str(price), categories
+    return title, str(price), direct_category, categories or ([breadcrumb_text] if breadcrumb_text else [])
 
 
 def main() -> int:
@@ -65,8 +68,8 @@ def main() -> int:
                     total += len(items)
                     print(f"RESULTADO: numFound={payload.get('numFound')} items={len(items)}", flush=True)
                     for item in items[:8]:
-                        title, price, categories = item_info(item)
-                        print(f"  PRODUCTO: {title} | precio={price} | categorias={categories}", flush=True)
+                        title, price, direct_category, categories = item_info(item)
+                        print(f"  PRODUCTO: {title} | precio={price} | categoria_directa={direct_category!r} | categorias={categories}", flush=True)
                 except Exception as exc:
                     errors += 1
                     print(f"ERROR: {type(exc).__name__}: {exc}", flush=True)
