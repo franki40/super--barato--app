@@ -40,6 +40,25 @@ def _expected_unit(query: str) -> str | None:
     return None
 
 
+def _unit_is_verified(supermarket_code: str, unit_size: str | None, expected_unit: str) -> bool:
+    """Comprueba la unidad de cada resultado antes de compararlo."""
+    # Mercadona price_per_unit procede de reference_price; el diagnóstico
+    # confirmó la unidad de referencia de las categorías admitidas.
+    if supermarket_code == "mercadona":
+        return True
+    if supermarket_code != "consum" or not unit_size:
+        return False
+
+    description = _normalise(unit_size)
+    if expected_unit == "L":
+        return bool(re.search(r"\\b\\d+(?:[.,]\\d+)?\\s*(?:l|litro|litros|ml)\\b", description))
+    if expected_unit == "kg":
+        return bool(re.search(r"\\b\\d+(?:[.,]\\d+)?\\s*(?:kg|kilo|kilos|gr|g)\\b", description))
+    if expected_unit == "docena":
+        return bool(re.search(r"\\b(?:\\d+(?:[.,]\\d+)?\\s*)?(?:dc|docena|docenas)\\b", description))
+    return False
+
+
 def _is_relevant(query: str, product_name: str) -> bool:
     """Exige que el producto principal coincida, no solo que mencione un ingrediente."""
     query_terms = _normalise(query).split()
@@ -107,6 +126,10 @@ def search_supermarkets(query: str, postal_code: str | None = None) -> dict[str,
                 for item in found:
                     if not _is_relevant(cleaned, item.name):
                         continue
+                    if expected_unit is None or not _unit_is_verified(
+                        code, item.unit_size, expected_unit
+                    ):
+                        continue
                     candidates.append({
                         "supermarket_code": code,
                         "supermarket": display_name,
@@ -128,12 +151,10 @@ def search_supermarkets(query: str, postal_code: str | None = None) -> dict[str,
                     "error": str(exc)[:500],
                 })
 
-    # Solo se comparan categorías con unidad de referencia conocida.
-    # Si no conocemos la unidad, no declaramos un ganador.
+    # Solo llegan aquí candidatos cuya unidad ha sido verificada para su fuente.
     comparable = [
         item for item in candidates
-        if expected_unit is not None
-        and isinstance(item.get("price_per_unit"), (int, float))
+        if isinstance(item.get("price_per_unit"), (int, float))
         and item["price_per_unit"] > 0
     ]
     if comparable:
