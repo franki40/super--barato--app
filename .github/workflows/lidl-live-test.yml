@@ -1,6 +1,7 @@
 name: Prueba en vivo de Lidl
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - prueba/lidl-api
