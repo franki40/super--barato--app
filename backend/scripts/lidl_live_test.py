@@ -26,11 +26,10 @@ HEADERS = {
 }
 # Variantes pensadas para comprobar búsqueda literal y términos más concretos.
 QUERY_GROUPS = {
-    "pan de molde": ["pan de molde", '"pan de molde"', "pan de molde alimentación"],
-    "arroz": ["arroz", "arroz blanco", "arroz alimento"],
-    "tomate frito": ["tomate frito", "salsa de tomate", "tomate frito alimentación"],
-    "cafe molido": ["cafe molido", "café molido 250 g", '"cafe molido"'],
-    "aceite de oliva": ["aceite de oliva", "aceite de oliva virgen extra", "aceite oliva alimentación"],
+    "pan": ["pan de molde", "pan integral", "pan tostado", "pan blanco"],
+    "arroz": ["arroz redondo", "arroz largo", "arroz basmati", "arroz vaporizado"],
+    "tomate": ["salsa de tomate", "tomate triturado", "tomate frito", "tomate natural triturado"],
+    "cafe": ["cafe molido", "cafe natural molido", "cafe molido natural", "cafe en grano"],
 }
 
 
@@ -54,7 +53,7 @@ def main() -> int:
     total = 0
     with httpx.Client(timeout=30.0, follow_redirects=True) as client:
         for label, variants in QUERY_GROUPS.items():
-            print(f"\\n===== GRUPO: {label} =====", flush=True)
+            print(f"\n===== GRUPO: {label} =====", flush=True)
             for query in variants:
                 try:
                     params = dict(BASE_PARAMS, q=query)
@@ -73,7 +72,7 @@ def main() -> int:
                     print(f"ERROR: {type(exc).__name__}: {exc}", flush=True)
                 time.sleep(0.35)
 
-    print(f"\\nTotal de elementos devueltos (incluye duplicados entre consultas): {total}")
+    print(f"\nTotal de elementos devueltos (incluye duplicados entre consultas): {total}")
     print(f"Errores técnicos: {errors}")
     print("Prueba aislada: sin base de datos y sin cambios en el scraper de producción.")
     return 1 if errors else 0
