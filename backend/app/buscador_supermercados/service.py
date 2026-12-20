@@ -74,7 +74,14 @@ def search_supermarkets(query: str, postal_code: str | None = None) -> dict[str,
                         "brand": item.brand,
                         "unit_size": item.unit_size,
                         "price": item.price,
-                        "price_per_unit": item.price_per_unit,
+                        # Algunas fuentes devuelven el precio de referencia como texto.
+                        # Lo convertimos aquí sin modificar los scrapers existentes.
+                        "price_per_unit": (
+                            float(item.price_per_unit)
+                            if item.price_per_unit is not None
+                            and str(item.price_per_unit).strip()
+                            else None
+                        ),
                         "url": item.url,
                         "image_url": item.image_url,
                     })
