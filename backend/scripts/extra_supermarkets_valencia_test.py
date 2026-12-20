@@ -14,6 +14,8 @@ from supermercapy import (
     Bonarea,
     Carrefour,
     Condis,
+    Dia,
+    Lidl,
     OutOfCoverageError,
     SupermercapyError,
 )
@@ -94,6 +96,8 @@ def main() -> None:
     # Estas cadenas resuelven centro/punto a partir del código postal.
     run_store("carrefour", lambda: Carrefour.from_postal_code(POSTAL_CODE))
     run_store("condis", lambda: Condis.from_postal_code(POSTAL_CODE))
+    run_store("lidl", lambda: Lidl.from_postal_code(POSTAL_CODE))
+    run_store("dia", lambda: Dia.from_postal_code(POSTAL_CODE))
 
     # Alcampo: localizar primero un punto de recogida de la provincia de Valencia.
     try:
@@ -168,7 +172,7 @@ def inspect_coverage() -> None:
 def refine_aldi_and_alcampo() -> None:
     for store, factory, queries in (
         ("aldi", lambda: Aldi.from_postal_code(POSTAL_CODE),
-         ("huevos frescos", "huevos clase M", "huevos de gallina",
+         ("huevo gallina", "huevos frescos", "huevos clase M", "huevos de gallina",
           "aceite de oliva virgen extra")),
         ("alcampo", Alcampo, ("huevos de gallina",)),
     ):
