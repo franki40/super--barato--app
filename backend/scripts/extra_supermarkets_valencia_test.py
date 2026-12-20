@@ -130,5 +130,40 @@ def main() -> None:
         }, ensure_ascii=False))
 
 
+def inspect_detail(store: str, factory: Any, product_id: str) -> None:
+    try:
+        with factory() as client:
+            product = client.get_product(product_id)
+            print("EXTRA_PRODUCT_DETAIL=" + json.dumps({
+                "store": store,
+                "id": value(product, "id"),
+                "name": value(product, "name"),
+                "price": price_data(product),
+                "pack_size_text": value(product, "pack_size_text"),
+                "size": value(product, "size"),
+                "url": value(product, "url"),
+            }, ensure_ascii=False, default=str))
+    except Exception as exc:
+        print("EXTRA_PRODUCT_DETAIL_ERROR=" + json.dumps({
+            "store": store, "id": product_id,
+            "error_type": type(exc).__name__, "error": str(exc)[:300],
+        }, ensure_ascii=False))
+
+
+def inspect_coverage() -> None:
+    try:
+        with Bonarea() as client:
+            zones = client.delivery_zones("46")
+            print("EXTRA_BONAREA_VALENCIA_COVERAGE=" + json.dumps({
+                "province": "46", "postal_codes_count": len(zones),
+                "postal_codes_sample": list(zones[:20]),
+                "covers_46001": "46001" in zones,
+            }, ensure_ascii=False, default=str))
+    except Exception as exc:
+        print("EXTRA_BONAREA_COVERAGE_ERROR=" + json.dumps({
+            "error_type": type(exc).__name__, "error": str(exc)[:300],
+        }, ensure_ascii=False))
+
+
 if __name__ == "__main__":
     main()
