@@ -14,15 +14,30 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(messag
 # No se modifican los scrapers de Mercadona ni Consum.
 service.SEARCHERS = (MercadonaScraper, ConsumScraper)
 
-QUERIES = ("leche entera", "arroz", "pasta", "yogur natural", "aceite oliva", "huevos")
-for query in QUERIES:
+EXPECTED_UNITS = {
+    "leche entera": "L",
+    "arroz": "kg",
+    "pasta": "kg",
+    "yogur natural": "kg",
+    "aceite oliva": "L",
+    "huevos": "docena",
+}
+
+for query, expected_unit in EXPECTED_UNITS.items():
     result = service.search_supermarkets(query, postal_code="46001")
     print("RESULTADO_PRUEBA=" + json.dumps(result, ensure_ascii=False, default=str))
     if result["supermarkets_checked"] != 2 or result["postal_code"] != "46001":
         raise SystemExit("La prueba no ha utilizado las dos fuentes y el código postal esperados.")
+    if result["comparison_basis"] != f"€/{expected_unit}":
+        raise SystemExit(
+            f"Unidad de comparación incorrecta para {query!r}: "
+            f"{result['comparison_basis']!r}"
+        )
     winner = result.get("cheapest")
     if winner is None:
         raise SystemExit(f"No se encontró un producto comparable para {query!r}.")
+    if winner.get("price_per_unit_unit") != expected_unit:
+        raise SystemExit(f"El ganador de {query!r} no conserva la unidad esperada.")
     winner_name = winner["name"].casefold()
     if query == "aceite oliva" and not winner_name.lstrip().startswith("aceite"):
         raise SystemExit(f"Resultado irrelevante para aceite de oliva: {winner['name']}")
