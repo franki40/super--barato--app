@@ -1,6 +1,7 @@
-"""Prueba aislada del filtro de departamento alimentacion en Lidl.
+"""Prueba aislada de variantes de búsqueda de Lidl.
 
-Compara búsqueda normal con category=alimentacion para cinco consultas.
+Compara consultas alternativas para comprobar si la API puede encontrar
+productos de alimentación sin mezclar resultados de hogar/electrodomésticos.
 Solo consulta la API: no usa DB ni modifica el scraper.
 """
 from __future__ import annotations
@@ -23,66 +24,57 @@ HEADERS = {
     "Accept-Language": "es-ES,es;q=0.9",
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
 }
-QUERIES = ["pan de molde", "arroz", "tomate frito", "cafe molido", "aceite de oliva"]
-CATEGORY_VALUE = "alimentacion"
+# Variantes pensadas para comprobar búsqueda literal y términos más concretos.
+QUERY_GROUPS = {
+    "pan de molde": ["pan de molde", '"pan de molde"', "pan de molde alimentación"],
+    "arroz": ["arroz", "arroz blanco", "arroz alimento"],
+    "tomate frito": ["tomate frito", "salsa de tomate", "tomate frito alimentación"],
+    "cafe molido": ["cafe molido", "café molido 250 g", '"cafe molido"'],
+    "aceite de oliva": ["aceite de oliva", "aceite de oliva virgen extra", "aceite oliva alimentación"],
+}
 
 
-def item_info(item: dict[str, Any]) -> tuple[str, list[str]]:
+def item_info(item: dict[str, Any]) -> tuple[str, str, list[str]]:
     grid = item.get("gridbox") or {}
     data = grid.get("data") or {}
     meta = grid.get("meta") or {}
     title = str(data.get("title") or data.get("fullTitle") or meta.get("fullTitle") or "")
+    price_obj = data.get("price") or {}
+    price = price_obj.get("price") if isinstance(price_obj, dict) else None
     worlds = meta.get("worldOfNeeds") or data.get("worldOfNeeds") or []
     categories = []
     for world in worlds:
         if isinstance(world, dict):
-            categories.append(
-                f"{world.get('code')}:{world.get('name')} (parent={world.get('parent')})"
-            )
-    return title, categories
-
-
-def request(client: httpx.Client, query: str, category: str | None = None) -> dict[str, Any]:
-    params = dict(BASE_PARAMS, q=query)
-    if category is not None:
-        params["category"] = category
-    response = client.get(SEARCH_URL, params=params, headers=HEADERS)
-    print(f"  HTTP {response.status_code} | category={category or '(sin filtro)'}", flush=True)
-    response.raise_for_status()
-    return response.json()
+            categories.append(f"{world.get('code')}:{world.get('name')}")
+    return title, str(price), categories
 
 
 def main() -> int:
     errors = 0
+    total = 0
     with httpx.Client(timeout=30.0, follow_redirects=True) as client:
-        for query in QUERIES:
-            print(f"\\n===== {query} =====", flush=True)
-            try:
-                base = request(client, query)
-                base_items = base.get("items") or []
-                print(
-                    f"BASE: numFound={base.get('numFound')} items={len(base_items)}",
-                    flush=True,
-                )
-                for item in base_items[:8]:
-                    title, categories = item_info(item)
-                    print(f"  BASE PRODUCTO: {title} | worldOfNeeds={categories}", flush=True)
+        for label, variants in QUERY_GROUPS.items():
+            print(f"\\n===== GRUPO: {label} =====", flush=True)
+            for query in variants:
+                try:
+                    params = dict(BASE_PARAMS, q=query)
+                    response = client.get(SEARCH_URL, params=params, headers=HEADERS)
+                    print(f"CONSULTA: {query!r} | HTTP {response.status_code}", flush=True)
+                    response.raise_for_status()
+                    payload = response.json()
+                    items = payload.get("items") or []
+                    total += len(items)
+                    print(f"RESULTADO: numFound={payload.get('numFound')} items={len(items)}", flush=True)
+                    for item in items[:8]:
+                        title, price, categories = item_info(item)
+                        print(f"  PRODUCTO: {title} | precio={price} | categorias={categories}", flush=True)
+                except Exception as exc:
+                    errors += 1
+                    print(f"ERROR: {type(exc).__name__}: {exc}", flush=True)
+                time.sleep(0.35)
 
-                filtered = request(client, query, CATEGORY_VALUE)
-                items = filtered.get("items") or []
-                print(
-                    f"CATEGORY {CATEGORY_VALUE}: numFound={filtered.get('numFound')} items={len(items)}",
-                    flush=True,
-                )
-                for item in items[:8]:
-                    title, categories = item_info(item)
-                    print(f"  FILTRADO: {title} | worldOfNeeds={categories}", flush=True)
-            except Exception as exc:
-                errors += 1
-                print(f"ERROR: {type(exc).__name__}: {exc}", flush=True)
-            time.sleep(0.5)
-
-    print(f"\\nErrores técnicos: {errors}")
+    print(f"\\nTotal de elementos devueltos (incluye duplicados entre consultas): {total}")
+    print(f"Errores técnicos: {errors}")
     print("Prueba aislada: sin base de datos y sin cambios en el scraper de producción.")
     return 1 if errors else 0
 
