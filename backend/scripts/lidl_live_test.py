@@ -160,7 +160,20 @@ def product_fields(item: dict[str, Any]) -> dict[str, str]:
     category_text = " ".join(v for v in category_fields.values() if v)
     item_meta = item.get("meta") or {}
     return {
-        "ean": str(item_meta.get("ean") or item_meta.get("gtin") or "-"),
+        "product_id": str(
+            item.get("productId")
+            or data.get("variantId")
+            or data.get("productId")
+            or data.get("erpNumber")
+            or "-"
+        ),
+        "ean": str(
+            meta.get("ean")
+            or meta.get("gtin")
+            or item_meta.get("ean")
+            or item_meta.get("gtin")
+            or "-"
+        ),
         "title": str(data.get("title") or data.get("fullTitle") or "(sin título)"),
         "price": str(price_data.get("price") if price_data.get("price") is not None else "-"),
         "brand": flatten(data.get("brand")) or "-",
@@ -329,8 +342,8 @@ def main() -> int:
                         candidates_without_price += 1
                     print(
                         f"  [{label}] {fields['title']} | "
-                        f"precio={fields['price']} | EAN={fields['ean']} | "
-                        f"marca={fields['brand']} | "
+                        f"precio={fields['price']} | ID={fields['product_id']} | "
+                        f"EAN={fields['ean']} | marca={fields['brand']} | "
                         f"categorías=({fields['category_fields']}) | {reason}",
                         flush=True,
                     )
