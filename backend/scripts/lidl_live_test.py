@@ -1,8 +1,7 @@
-"""Prueba aislada del filtro category de la API de Lidl.
+"""Prueba aislada de códigos de categoría en la API de Lidl.
 
-Primero obtiene las facetas de cada búsqueda normal y después repite la
-petición con category=Comida y cerca de la comida, valor observado en
-worldOfNeeds de productos de alimentación. No usa DB ni modifica el scraper.
+Compara búsqueda normal con category=17 y códigos de subcategoría observados
+en worldOfNeeds. Solo consulta la API: no usa DB ni modifica el scraper.
 """
 from __future__ import annotations
 
@@ -25,17 +24,24 @@ HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
 }
 QUERIES = ["pan de molde", "arroz", "tomate frito", "cafe molido", "aceite de oliva"]
-FOOD_CATEGORY = "Comida y cerca de la comida"
+# 17 = raíz de alimentación; 1742 = aceites/especias/salsas;
+# 174210 = aceites y grasas (códigos observados en worldOfNeeds).
+CATEGORY_CODES = ["17", "1742", "174210"]
 
 
-def product_info(item: dict[str, Any]) -> tuple[str, str]:
+def item_info(item: dict[str, Any]) -> tuple[str, list[str]]:
     grid = item.get("gridbox") or {}
     data = grid.get("data") or {}
     meta = grid.get("meta") or {}
-    title = str(data.get("title") or meta.get("fullTitle") or "")
-    worlds = meta.get("worldOfNeeds") or []
-    world_names = [str(x.get("name")) for x in worlds if isinstance(x, dict)]
-    return title, ", ".join(world_names)
+    title = str(data.get("title") or data.get("fullTitle") or meta.get("fullTitle") or "")
+    worlds = meta.get("worldOfNeeds") or data.get("worldOfNeeds") or []
+    categories = []
+    for world in worlds:
+        if isinstance(world, dict):
+            categories.append(
+                f"{world.get('code')}:{world.get('name')} (parent={world.get('parent')})"
+            )
+    return title, categories
 
 
 def request(client: httpx.Client, query: str, category: str | None = None) -> dict[str, Any]:
@@ -43,7 +49,7 @@ def request(client: httpx.Client, query: str, category: str | None = None) -> di
     if category is not None:
         params["category"] = category
     response = client.get(SEARCH_URL, params=params, headers=HEADERS)
-    print(f"  HTTP {response.status_code} | {response.url}", flush=True)
+    print(f"  HTTP {response.status_code} | category={category or '(sin filtro)'}", flush=True)
     response.raise_for_status()
     return response.json()
 
@@ -56,32 +62,25 @@ def main() -> int:
             try:
                 base = request(client, query)
                 base_items = base.get("items") or []
-                category_facets = [
-                    f for f in (base.get("facets") or [])
-                    if str(f.get("code", "")).casefold() == "category"
-                ]
-                facet_values = [
-                    str(v.get("label") or v.get("value") or "")
-                    for facet in category_facets
-                    for v in (facet.get("values") or [])
-                ]
                 print(
-                    f"BASE: numFound={base.get('numFound')} items={len(base_items)} "
-                    f"category_facets={facet_values}",
+                    f"BASE: numFound={base.get('numFound')} items={len(base_items)}",
                     flush=True,
                 )
-                filtered = request(client, query, FOOD_CATEGORY)
-                filtered_items = filtered.get("items") or []
-                print(
-                    f"FILTRADO: numFound={filtered.get('numFound')} "
-                    f"items={len(filtered_items)}",
-                    flush=True,
-                )
-                for item in filtered_items[:8]:
-                    title, worlds = product_info(item)
-                    print(f"  - {title} | worldOfNeeds={worlds}", flush=True)
-                if not filtered_items:
-                    print("  (sin productos en esta categoría)", flush=True)
+                for item in base_items[:8]:
+                    title, categories = item_info(item)
+                    print(f"  BASE PRODUCTO: {title} | worldOfNeeds={categories}", flush=True)
+
+                for code in CATEGORY_CODES:
+                    filtered = request(client, query, code)
+                    items = filtered.get("items") or []
+                    print(
+                        f"CATEGORY {code}: numFound={filtered.get('numFound')} items={len(items)}",
+                        flush=True,
+                    )
+                    for item in items[:5]:
+                        title, categories = item_info(item)
+                        print(f"  FILTRADO: {title} | worldOfNeeds={categories}", flush=True)
+                    time.sleep(0.25)
             except Exception as exc:
                 errors += 1
                 print(f"ERROR: {type(exc).__name__}: {exc}", flush=True)
