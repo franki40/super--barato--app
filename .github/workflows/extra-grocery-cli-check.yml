@@ -36,10 +36,13 @@ jobs:
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
           export PATH="$(go env GOPATH)/bin:$PATH"
           python backend/scripts/extra_grocery_cli_test.py
+          python backend/scripts/masymas_fornes_api_test.py
       - name: Guardar resultados
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: extra-grocery-cli-results
-          path: extra-grocery-cli-results.json
+          path: |
+            extra-grocery-cli-results.json
+            masymas-fornes-results.json
           if-no-files-found: ignore
