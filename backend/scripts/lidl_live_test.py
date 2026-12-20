@@ -1,14 +1,13 @@
-"""Inspección aislada de facetas y parámetros de categoría de Lidl.
+"""Prueba aislada del filtro category de la API de Lidl.
 
-Consulta unas pocas búsquedas y muestra la estructura de facetas/URLs que
-devuelve la API. No modifica el scraper de producción ni utiliza base de datos.
+Primero obtiene las facetas de cada búsqueda normal y después repite la
+petición con category=Comida y cerca de la comida, valor observado en
+worldOfNeeds de productos de alimentación. No usa DB ni modifica el scraper.
 """
 from __future__ import annotations
 
-import json
 import time
 from typing import Any
-from urllib.parse import urlparse, parse_qs
 
 import httpx
 
@@ -26,72 +25,70 @@ HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
 }
 QUERIES = ["pan de molde", "arroz", "tomate frito", "cafe molido", "aceite de oliva"]
+FOOD_CATEGORY = "Comida y cerca de la comida"
 
 
-def compact(value: Any, limit: int = 1200) -> str:
-    rendered = json.dumps(value, ensure_ascii=False, sort_keys=True)
-    return rendered if len(rendered) <= limit else rendered[:limit - 3] + "..."
+def product_info(item: dict[str, Any]) -> tuple[str, str]:
+    grid = item.get("gridbox") or {}
+    data = grid.get("data") or {}
+    meta = grid.get("meta") or {}
+    title = str(data.get("title") or meta.get("fullTitle") or "")
+    worlds = meta.get("worldOfNeeds") or []
+    world_names = [str(x.get("name")) for x in worlds if isinstance(x, dict)]
+    return title, ", ".join(world_names)
 
 
-def walk_urls(value: Any, path: str = "response") -> list[tuple[str, str]]:
-    found: list[tuple[str, str]] = []
-    if isinstance(value, dict):
-        for key, child in value.items():
-            current = f"{path}.{key}"
-            if isinstance(child, str) and ("url" in key.casefold() or "href" in key.casefold()):
-                found.append((current, child))
-            else:
-                found.extend(walk_urls(child, current))
-    elif isinstance(value, list):
-        for i, child in enumerate(value):
-            found.extend(walk_urls(child, f"{path}[{i}]"))
-    return found
+def request(client: httpx.Client, query: str, category: str | None = None) -> dict[str, Any]:
+    params = dict(BASE_PARAMS, q=query)
+    if category is not None:
+        params["category"] = category
+    response = client.get(SEARCH_URL, params=params, headers=HEADERS)
+    print(f"  HTTP {response.status_code} | {response.url}", flush=True)
+    response.raise_for_status()
+    return response.json()
 
 
 def main() -> int:
     errors = 0
     with httpx.Client(timeout=30.0, follow_redirects=True) as client:
         for query in QUERIES:
-            print(f"\n===== CONSULTA: {query} =====", flush=True)
+            print(f"\n===== {query} =====", flush=True)
             try:
-                response = client.get(
-                    SEARCH_URL,
-                    params=dict(BASE_PARAMS, q=query),
-                    headers=HEADERS,
-                )
-                print(f"HTTP: {response.status_code}", flush=True)
-                print(f"URL SOLICITADA: {response.url}", flush=True)
-                response.raise_for_status()
-                payload = response.json()
-                print(f"CLAVES RAÍZ: {sorted(payload.keys())}", flush=True)
+                base = request(client, query)
+                base_items = base.get("items") or []
+                category_facets = [
+                    f for f in (base.get("facets") or [])
+                    if str(f.get("code", "")).casefold() == "category"
+                ]
+                facet_values = [
+                    str(v.get("label") or v.get("value") or "")
+                    for facet in category_facets
+                    for v in (facet.get("values") or [])
+                ]
                 print(
-                    "METADATOS: " + compact({
-                        key: payload.get(key)
-                        for key in ("numFound", "offset", "fetchsize", "maxfetchsize", "sort", "facets")
-                        if key in payload
-                    }, 5000),
+                    f"BASE: numFound={base.get('numFound')} items={len(base_items)} "
+                    f"category_facets={facet_values}",
                     flush=True,
                 )
-                urls = walk_urls(payload)
-                print(f"URLS EN RESPUESTA: {len(urls)}", flush=True)
-                for path, url in urls[:30]:
-                    parsed = urlparse(url)
-                    print(f"  {path}: {url}", flush=True)
-                    if parsed.query:
-                        print(f"    PARAMS: {compact(parse_qs(parsed.query), 1000)}", flush=True)
-                items = payload.get("items") or []
-                print(f"PRODUCTOS: {len(items)}", flush=True)
-                if items:
-                    first = items[0]
-                    grid = first.get("gridbox") or {}
-                    print("PRIMER PRODUCTO / META:", compact(grid.get("meta") or {}, 1800), flush=True)
+                filtered = request(client, query, FOOD_CATEGORY)
+                filtered_items = filtered.get("items") or []
+                print(
+                    f"FILTRADO: numFound={filtered.get('numFound')} "
+                    f"items={len(filtered_items)}",
+                    flush=True,
+                )
+                for item in filtered_items[:8]:
+                    title, worlds = product_info(item)
+                    print(f"  - {title} | worldOfNeeds={worlds}", flush=True)
+                if not filtered_items:
+                    print("  (sin productos en esta categoría)", flush=True)
             except Exception as exc:
                 errors += 1
                 print(f"ERROR: {type(exc).__name__}: {exc}", flush=True)
             time.sleep(0.5)
 
     print(f"\nErrores técnicos: {errors}")
-    print("Diagnóstico sin base de datos; no se ha modificado el scraper de producción.")
+    print("Prueba aislada: sin base de datos y sin cambios en el scraper de producción.")
     return 1 if errors else 0
 
 
