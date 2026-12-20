@@ -6,6 +6,7 @@ on:
       - "backend/scripts/supermarkets_valencia_live_test.py"
       - "backend/app/buscador_supermercados/service.py"
       - "backend/scripts/mercadona_raw_diagnostic.py"
+      - "backend/scripts/supermarkets_units_diagnostic.py"
       - ".github/workflows/supermarkets-live-check.yml"
 
 permissions:
@@ -28,6 +29,10 @@ jobs:
         env:
           PYTHONPATH: backend
         run: python backend/scripts/mercadona_raw_diagnostic.py
+      - name: Diagnosticar unidades y precios originales
+        env:
+          PYTHONPATH: backend
+        run: python backend/scripts/supermarkets_units_diagnostic.py
       - name: Buscar productos en Valencia (46001)
         env:
           PYTHONPATH: backend
