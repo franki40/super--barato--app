@@ -18,7 +18,7 @@ OUT = Path("supermercados-folletos-46001.json")
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; SuperBaratoResearch/1.0)"}
 QUERIES = ("leche entera", "huevos", "aceite de oliva", "arroz", "pasta", "café molido",
            "pollo", "tomate", "plátano", "manzana", "yogur", "queso", "atún", "agua", "azúcar")
-PRICE_RE = re.compile(r"\\d{1,4}[,.]\\d{2}\\s*€")
+PRICE_RE = re.compile(r"\d{1,4}[,.]\d{2}\s*€")
 
 
 def get(url):
@@ -28,14 +28,14 @@ def get(url):
 
 
 def clean(text):
-    return re.sub(r"\\s+", " ", text or "").strip()
+    return re.sub(r"\s+", " ", text or "").strip()
 
 
 def match_queries(text):
     low = clean(text).casefold()
     found = []
     for query in QUERIES:
-        if all(re.search(r"(?<!\\w)" + re.escape(token) + r"(?!\\w)", low) for token in query.split()):
+        if all(re.search(r"(?<!\w)" + re.escape(token) + r"(?!\w)", low) for token in query.split()):
             if query == "pasta" and any(x in low for x in ("dentífr", "dental", "pasta de dientes")):
                 continue
             found.append(query)
@@ -66,7 +66,7 @@ def extract_carrefour():
         today = datetime.now().date()
         dated = []
         for flyer in flyers:
-            m = re.search(r"del (\\d{1,2}) al (\\d{1,2}) de diciembre", flyer["title"], re.I)
+            m = re.search(r"del (\d{1,2}) al (\d{1,2}) de diciembre", flyer["title"], re.I)
             if m:
                 start, end = map(int, m.groups())
                 from datetime import date
@@ -94,8 +94,8 @@ def extract_carrefour():
                 "matched_queries": match_queries(text),
                 "price_mentions": prices,
                 "promotion_markers": promo,
-                "page_number": (re.search(r"pág\\.?\\s*(\\d+)", text, re.I).group(1)
-                                if re.search(r"pág\\.?\\s*(\\d+)", text, re.I) else None),
+                "page_number": (re.search(r"pág\.?\s*(\d+)", text, re.I).group(1)
+                                if re.search(r"pág\.?\s*(\d+)", text, re.I) else None),
             })
         result.update({
             "status": "extracted" if offers else "flyer_found_no_offer_rows",
