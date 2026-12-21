@@ -1,0 +1,28 @@
+name: Diagnóstico de página de producto de Carrefour
+on:
+  pull_request:
+    paths:
+      - "backend/scripts/carrefour_product_page_diagnostic.py"
+      - ".github/workflows/carrefour-product-page-diagnostic.yml"
+  push:
+    branches:
+      - "prueba/carrefour-producto"
+    paths:
+      - "backend/scripts/carrefour_product_page_diagnostic.py"
+      - ".github/workflows/carrefour-product-page-diagnostic.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  carrefour-product-page-diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar httpx
+        run: pip install httpx
+      - name: Comprobar página de producto de Carrefour
+        run: python backend/scripts/carrefour_product_page_diagnostic.py
