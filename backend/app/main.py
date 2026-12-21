@@ -13,6 +13,7 @@ from app.models import Product, ScraperStatus, Supermarket
 from app.places import PlacesNotConfigured, find_chains_in_radius
 from app.scheduler import start_scheduler, shutdown_scheduler
 from app.scraper_runner import run_full_scrape, get_last_run, get_scrape_state
+from app.buscador_supermercados.service import search_supermarkets
 from app.schemas import (
     CheapestNearbyResponse,
     CheapestNearbyResult,
@@ -21,6 +22,7 @@ from app.schemas import (
     HealthResponse,
     NearbyStore,
     SupermarketStatus,
+    LiveCheapestResponse,
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -273,3 +275,26 @@ def cheapest_nearby(
         matches_found=len(same_product),
         chains_in_radius=chain_names,
     )
+
+
+@app.get("/api/v1/live-cheapest", response_model=LiveCheapestResponse)
+def live_cheapest(
+    q: str = Query(..., min_length=2, max_length=100, description="Producto que se quiere buscar en vivo"),
+    postal_code: str | None = Query(
+        default=None,
+        pattern=r"^\d{5}$",
+        description="Código postal español para resolver el almacén de Mercadona",
+    ),
+) -> dict:
+    """
+    Busca en vivo en Mercadona, Consum y Lidl y devuelve solo el ganador.
+
+    Este endpoint es independiente del catálogo periódico y no escribe en
+    la base de datos. El código postal se aplica actualmente a Mercadona;
+    Consum y Lidl ofrecen resultados de catálogo general, por lo que no se
+    debe presentar el resultado como precio confirmado de una tienda física.
+    """
+    try:
+        return search_supermarkets(q, postal_code=postal_code)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
