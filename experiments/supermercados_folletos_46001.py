@@ -260,6 +260,7 @@ def extract_carrefour_public_flyer_pdf():
         if not response.content.startswith(b"%PDF"):
             raise ValueError("La URL pública no ha devuelto un PDF válido")
         document = fitz.open(stream=response.content, filetype="pdf")
+        pdf_pages = len(document)
         offers, seen = [], set()
         for page_number, page in enumerate(document, start=1):
             lines = [clean(line) for line in page.get_text("text").splitlines()]
@@ -307,7 +308,7 @@ def extract_carrefour_public_flyer_pdf():
             compact.append(item)
         report.update({
             "status": "extracted" if compact else "pdf_read_no_matching_rows",
-            "pdf_pages": len(document) if not document.is_closed else None,
+            "pdf_pages": pdf_pages,
             "offers": compact,
             "relevant_offer_count": len(compact),
             "extraction_method": "PyMuPDF text layer; no OCR",
