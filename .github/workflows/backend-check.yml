@@ -46,7 +46,7 @@ jobs:
         run: python experiments/supermercapy_carrefour_dia_46001.py
       - name: Extraer folletos vinculados a tiendas
         run: python experiments/supermercados_folletos_46001.py
-      - name: Leer folleto DIA con OCR público
+      - name: Extraer texto del PDF público DIA
         run: python experiments/dia_flyer_ocr_46001.py
       - name: Guardar informe JSON
         uses: actions/upload-artifact@v4
