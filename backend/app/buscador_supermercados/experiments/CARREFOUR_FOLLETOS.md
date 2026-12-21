@@ -52,3 +52,23 @@ Las promociones 3x2 o 2ª unidad requieren calcular el coste efectivo según las
 ## Siguiente criterio para cerrar el experimento
 
 Solo implementar el adaptador cuando se pueda recuperar de forma estable el contenido oficial (PDF, JSON o HTML público) y asociarlo a la tienda/formato, incluyendo precio base local. Después se validará con pruebas de fecha, ámbito de tienda, promociones condicionadas, unidad de referencia y productos ambiguos. Hasta entonces, Carrefour permanece fuera del cálculo del ganador.
+
+
+## Comprobación adicional del flujo oficial (21/12/2026)
+
+Se volvió a seguir el enlace desde la ficha oficial de Carrefour Campanar:
+- La ficha identifica el centro como hipermercado, en Avenida Manuel de Falla 13, 46015 Valencia, y separa explícitamente los apartados «Promociones especiales» y «Folletos».
+- El enlace «Ver las promociones» conduce a `/supermercado/ofertas/cat20968591/c`. La página solicita código postal/ubicación y presenta los modos «Recogida Drive» y «Envío a domicilio». Por tanto, es un flujo del supermercado online/recogida, no una confirmación de precio de caja del hipermercado.
+- El enlace «Ver los folletos disponibles» conduce a `/0012/folletos.e`; la página consultada devuelve una carcasa JavaScript sin el contenido del folleto en el HTML accesible.
+- El catálogo 3x2 nacional publica precios y €/kg, pero no aporta en esa ficha una asociación verificable con el precio de caja del centro Campanar.
+- La FAQ oficial confirma diferencias de precio y surtido entre centros. Esta limitación impide convertir esos precios en precio físico local confirmado.
+
+Fuentes oficiales revisadas:
+- Ficha Campanar: https://www.carrefour.es/tiendas-carrefour/hipermercados/carrefour/campanar_-_valencia.aspx
+- Folletos de Campanar: https://www.carrefour.es/0012/folletos.e
+- Promociones online: https://www.carrefour.es/supermercado/ofertas/cat20968591/c
+- FAQ de surtido y precios: https://www.carrefour.es/preguntas-frecuentes/mas-info/
+
+### Resultado de esta comprobación
+
+No aparece una vía oficial pública nueva que permita obtener simultáneamente folleto legible, precio local de caja y ámbito de tienda. No se debe implementar un scraper que trate la página de ofertas online como si fuese el folleto del hipermercado. La rama queda preparada y documentada, pero Carrefour todavía no es una fuente válida para declarar el ganador físico.
