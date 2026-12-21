@@ -18,7 +18,7 @@ FLYER_PAGE = "https://www.kaufino.com/es/dia/dia-folleto-valido-a-partir-del-mie
 PDF_URL = "https://folletosdia.es/FOLLETO/C-FS/AN_MLT108SIVACS_T108.pdf"
 OUT = Path("dia-flyer-ocr-46001.json")
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; SuperBaratoResearch/1.0)"}
-PRICE_RE = re.compile(r"(?<!\\d)(\\d{1,2}[,.]\\d{2})\\s*€")
+PRICE_RE = re.compile(r"(?<!\d)(\d{1,2}[,.]\d{2})\s*€")
 QUERIES = {
     "leche entera": ("leche", "entera"),
     "huevos": ("huevos",),
@@ -71,8 +71,8 @@ def main() -> None:
             raw_text = page.get_text("text")
             if not raw_text.strip():
                 continue
-            lines = [re.sub(r"\\s+", " ", line).strip() for line in raw_text.splitlines() if line.strip()]
-            page_norm = norm("\\n".join(lines))
+            lines = [re.sub(r"\s+", " ", line).strip() for line in raw_text.splitlines() if line.strip()]
+            page_norm = norm("\n".join(lines))
             for query, alternatives in QUERIES.items():
                 found = [term for term in alternatives if norm(term) in page_norm]
                 if not found:
