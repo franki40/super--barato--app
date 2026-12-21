@@ -40,6 +40,8 @@ jobs:
         run: python experiments/supermercapy_46001.py
       - name: Consultar ofertas y folletos
         run: python experiments/supermercapy_offers_46001.py
+      - name: Evaluar Carrefour y DIA
+        run: python experiments/supermercapy_carrefour_dia_46001.py
       - name: Guardar informe JSON
         uses: actions/upload-artifact@v4
         if: always()
@@ -48,5 +50,6 @@ jobs:
           path: |
             supermercapy-46001-report.json
             supermercapy-46001-offers.json
+            supermercapy-carrefour-dia-46001.json
           if-no-files-found: warn
           retention-days: 7
