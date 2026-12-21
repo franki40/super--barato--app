@@ -371,6 +371,36 @@ def probe_carrefour_radar_flyer():
                         "html": str(parent)[:16000] if parent else "",
                     })
             product_attributes = []
+            product_links = []
+            for link in soup.select("a[aria-label^='Ver ficha de'], a[title^='Ver ficha:']"):
+                href = link.get("href")
+                label = link.get("aria-label") or link.get("title")
+                if href and label:
+                    product_links.append({"name": clean(label.replace("Ver ficha de", "").replace("Ver ficha:", "")),
+                                          "url": urljoin("https://radarsuper.com", href)})
+            detail_probes = []
+            for item in product_links[:12]:
+                try:
+                    detail_response = get(item["url"])
+                    detail_soup = BeautifulSoup(detail_response.text, "html.parser")
+                    json_ld = []
+                    for script in detail_soup.find_all("script", type="application/ld+json"):
+                        raw = script.string or script.get_text(" ", strip=True)
+                        if raw:
+                            json_ld.append(raw[:5000])
+                    detail_text = clean(detail_soup.get_text(" ", strip=True))
+                    detail_probes.append({
+                        "name": item["name"], "url": item["url"],
+                        "http_status": detail_response.status_code,
+                        "title": detail_soup.title.get_text(" ", strip=True) if detail_soup.title else None,
+                        "price_mentions": PRICE_RE.findall(detail_text)[:30],
+                        "matching_queries": match_queries(item["name"] + " " + detail_text[:4000]),
+                        "json_ld": json_ld[:4], "text_sample": detail_text[:2200],
+                    })
+                except Exception as detail_exc:
+                    detail_probes.append({"name": item["name"], "url": item["url"],
+                                          "error_type": type(detail_exc).__name__,
+                                          "error": str(detail_exc)[:300]})
             for node in soup.find_all(True):
                 attrs = node.attrs
                 combined = " ".join(str(attrs.get(k, "")) for k in ("alt", "title", "aria-label", "data-name", "data-product", "class"))
@@ -383,6 +413,7 @@ def probe_carrefour_radar_flyer():
                 "title": title, "page_text_length": len(body_text),
                 "fragments": fragments, "html_sections": html_sections,
                 "product_attributes": product_attributes,
+                "product_links": product_links, "detail_probes": detail_probes,
                 "matching_queries": match_queries(body_text),
                 "price_mentions": PRICE_RE.findall(body_text)[:40],
             })
