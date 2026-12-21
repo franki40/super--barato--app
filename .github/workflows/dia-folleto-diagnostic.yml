@@ -1,0 +1,35 @@
+name: Diagnóstico de folleto PDF de DIA
+on:
+  pull_request:
+    paths:
+      - "backend/scripts/dia_folleto_diagnostic.py"
+      - ".github/workflows/dia-folleto-diagnostic.yml"
+  push:
+    branches:
+      - "prueba/dia-folletos"
+    paths:
+      - "backend/scripts/dia_folleto_diagnostic.py"
+      - ".github/workflows/dia-folleto-diagnostic.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dia-folleto-diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependencias
+        run: pip install httpx pypdf
+      - name: Comprobar si el folleto PDF de DIA tiene texto extraíble
+        run: python backend/scripts/dia_folleto_diagnostic.py
+      - name: Guardar el PDF para inspección manual
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: folleto-dia-pdf
+          path: folleto-dia.pdf
+          if-no-files-found: ignore
