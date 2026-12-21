@@ -27,7 +27,7 @@ def get(url):
 
 
 def clean(text):
-    return re.sub(r"\\s+", " ", text or "").strip()
+    return re.sub(r"\s+", " ", text or "").strip()
 
 
 def match_queries(text):
@@ -58,14 +58,14 @@ def extract_dia():
             pages.append({"page": index + 1, "text_chars": len(text)})
             for line in page_obj.get_text("text").splitlines():
                 line = clean(line)
-                if "€" not in line and not re.search(r"\\d+[,.]\\d{2}\\s*€", line):
+                if "€" not in line and not re.search(r"\d+[,.]\d{2}\s*€", line):
                     continue
                 if len(line) < 5:
                     continue
                 products.append({
                     "page": index + 1, "text": line,
                     "matched_queries": match_queries(line),
-                    "price_mentions": re.findall(r"\\d+[,.]\\d{2}\\s*€", line),
+                    "price_mentions": re.findall(r"\d+[,.]\d{2}\s*€", line),
                     "promotion_markers": [m for m in ("3x2", "2ª", "segunda unidad", "50%", "70%", "30%", "20%") if m in line.casefold()],
                 })
         result.update({
@@ -106,7 +106,7 @@ def extract_carrefour():
             title = clean(a.get_text(" ", strip=True))
             if not title or "€" not in title:
                 continue
-            prices = re.findall(r"\\d+[,.]\\d{2}\\s*€", title)
+            prices = re.findall(r"\d+[,.]\d{2}\s*€", title)
             if not prices:
                 continue
             products.append({
