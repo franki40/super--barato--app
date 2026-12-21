@@ -389,12 +389,45 @@ def probe_carrefour_radar_flyer():
                         if raw:
                             json_ld.append(raw[:5000])
                     detail_text = clean(detail_soup.get_text(" ", strip=True))
+                    structured_offers = []
+                    for raw in json_ld:
+                        try:
+                            parsed_ld = json.loads(raw)
+                            nodes = parsed_ld if isinstance(parsed_ld, list) else [parsed_ld]
+                            while nodes:
+                                node = nodes.pop(0)
+                                if isinstance(node, dict):
+                                    graph = node.get("@graph")
+                                    if isinstance(graph, list):
+                                        nodes.extend(graph)
+                                    if node.get("@type") == "Product" or "Product" in (node.get("@type") or [] if isinstance(node.get("@type"), list) else []):
+                                        offer = node.get("offers", {})
+                                        if isinstance(offer, list):
+                                            offer = offer[0] if offer else {}
+                                        if isinstance(offer, dict) and offer.get("price") is not None:
+                                            structured_offers.append({
+                                                "product_name": node.get("name") or item["name"],
+                                                "brand": (node.get("brand") or {}).get("name") if isinstance(node.get("brand"), dict) else node.get("brand"),
+                                                "price": float(str(offer["price"]).replace(",", ".")),
+                                                "currency": offer.get("priceCurrency"),
+                                                "valid_until": offer.get("priceValidUntil"),
+                                                "availability": offer.get("availability"),
+                                                "seller": (offer.get("seller") or {}).get("name") if isinstance(offer.get("seller"), dict) else offer.get("seller"),
+                                                "unit_price": (offer.get("priceSpecification") or {}).get("price"),
+                                                "unit": (((offer.get("priceSpecification") or {}).get("referenceQuantity") or {}).get("unitCode")),
+                                                "gtin": node.get("gtin13") or node.get("gtin"),
+                                                "source_url": item["url"],
+                                                "scope": "cadena_carrefour; tienda_fisica_no_confirmada",
+                                            })
+                        except (ValueError, TypeError, AttributeError):
+                            continue
                     detail_probes.append({
                         "name": item["name"], "url": item["url"],
                         "http_status": detail_response.status_code,
                         "title": detail_soup.title.get_text(" ", strip=True) if detail_soup.title else None,
                         "price_mentions": PRICE_RE.findall(detail_text)[:30],
                         "matching_queries": match_queries(item["name"] + " " + detail_text[:4000]),
+                        "structured_offers": structured_offers,
                         "json_ld": json_ld[:4], "text_sample": detail_text[:2200],
                     })
                 except Exception as detail_exc:
