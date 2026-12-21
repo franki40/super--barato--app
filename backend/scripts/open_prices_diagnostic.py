@@ -60,14 +60,20 @@ def main() -> None:
                     "codigo_postal": loc.get("osm_address_postcode"),
                 }, ensure_ascii=False, default=str))
 
-        # Sin filtro de cadena, solo por cercanía, para ver volumen general en Valencia.
+        # Sin filtro de cadena, solo por cercanía, para ver qué tiendas hay realmente en Valencia.
         resp = client.get(_API_BASE, params={
             "location__osm_address_country_code": "ES",
             "lat": _VALENCIA_LAT, "lon": _VALENCIA_LON, "radius_km": _RADIUS_KM,
-            "size": 1, "order_by": "-created",
+            "size": 50, "order_by": "-created",
         })
         payload = resp.json()
-        print(f"OPEN_PRICES_TOTAL_GENERAL_VALENCIA total={payload.get('total')}")
+        items = payload.get("items", [])
+        print(f"OPEN_PRICES_TOTAL_GENERAL_VALENCIA total={payload.get('total')} items_en_pagina={len(items)}")
+        marcas = sorted({
+            (it.get("location") or {}).get("osm_brand") or (it.get("location") or {}).get("osm_name") or "?"
+            for it in items
+        })
+        print(f"OPEN_PRICES_TIENDAS_REALES_VALENCIA={marcas}")
     finally:
         client.close()
 
