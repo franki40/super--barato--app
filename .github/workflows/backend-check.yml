@@ -38,11 +38,15 @@ jobs:
           python -m pip install -r experiments/requirements-supermercapy.txt
       - name: Consultar fuentes públicas por CP 46001
         run: python experiments/supermercapy_46001.py
+      - name: Consultar ofertas y folletos
+        run: python experiments/supermercapy_offers_46001.py
       - name: Guardar informe JSON
         uses: actions/upload-artifact@v4
         if: always()
         with:
           name: supermercapy-46001-report
-          path: supermercapy-46001-report.json
+          path: |
+            supermercapy-46001-report.json
+            supermercapy-46001-offers.json
           if-no-files-found: warn
           retention-days: 7
