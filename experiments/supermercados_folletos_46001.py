@@ -320,6 +320,40 @@ def extract_carrefour_public_flyer_pdf():
     return report
 
 
+
+def probe_carrefour_radar_flyer():
+    """Inspección de páginas del folleto actual; no publica precios al comparador."""
+    base = "https://radarsuper.com/folletos/carrefour/7930-3x2"
+    report = {"source": "RadarSuper, páginas del folleto Carrefour 3x2", "url": base,
+              "status": "not_accessible", "pages": [], "store_price_verified": False}
+    try:
+        for page_number in (1, 3, 8, 18, 29):
+            url = f"{base}?pagina={page_number}"
+            response = get(url)
+            soup = BeautifulSoup(response.text, "html.parser")
+            for node in soup(["script", "style", "noscript"]):
+                node.decompose()
+            body_text = clean(soup.get_text(" ", strip=True))
+            title = soup.title.get_text(" ", strip=True) if soup.title else None
+            # Conserva fragmentos alrededor de las etiquetas que separan productos y precios.
+            fragments = []
+            for marker in ("Productos en esta página", "En esta página del folleto"):
+                pos = body_text.casefold().find(marker.casefold())
+                if pos >= 0:
+                    fragments.append({"section": marker, "text": body_text[pos:pos + 2600]})
+            report["pages"].append({
+                "page": page_number, "http_status": response.status_code,
+                "title": title, "page_text_length": len(body_text),
+                "fragments": fragments,
+                "matching_queries": match_queries(body_text),
+                "price_mentions": PRICE_RE.findall(body_text)[:40],
+            })
+        report.update({"status": "probed", "note": "Diagnóstico de contenido público. No se convierte en precio físico hasta asociar producto, precio, promoción y condiciones de tienda."})
+    except Exception as exc:
+        report.update({"status": "failed", "error_type": type(exc).__name__, "error": str(exc)[:700]})
+    return report
+
+
 def extract_dia():
     return {
         "chain": "DIA",
@@ -341,11 +375,12 @@ def main():
         "carrefour": extract_carrefour(),
         "carrefour_official_catalog": extract_carrefour_official_catalog(),
         "carrefour_public_flyer_pdf": extract_carrefour_public_flyer_pdf(),
+        "carrefour_radar_flyer_probe": probe_carrefour_radar_flyer(),
         "dia": extract_dia(),
         "policy": "No mezclar precios online con folleto físico. Los descuentos de multi-compra solo se convierten a precio efectivo cuando la regla y el número de unidades están claros. Un folleto acredita una promoción publicada, no stock en estantería.",
     }
     OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    for chain in ("carrefour", "carrefour_official_catalog", "carrefour_public_flyer_pdf", "dia"):
+    for chain in ("carrefour", "carrefour_official_catalog", "carrefour_public_flyer_pdf", "carrefour_radar_flyer_probe", "dia"):
         item = report[chain]
         offers = item.get("offers", [])
         print(f"{chain}: {item['status']}; offers={len(offers)}")
