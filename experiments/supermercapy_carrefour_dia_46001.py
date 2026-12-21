@@ -109,10 +109,22 @@ def run_dia():
         )
         result["status"] = "bound"
         result["physical_store_id"] = plain(getattr(client, "physical_store_id", None))
+        # The official DIA directory identifies store 1671 as Av. de l'Oest, 19 (46001).
+        # Store 1029 belongs to Alboraya (46120), so offers bound to it must not be
+        # represented as prices for the requested 46001 shop.
+        result["requested_physical_store"] = {
+            "store_id": "1671",
+            "address": "Av. de l'Oest, 19, Valencia 46001",
+            "official_store_url": "https://www.dia.es/tiendas/buscador-tiendas/valencia/valencia/46001/1671",
+        }
+        result["store_binding_verified"] = str(result["physical_store_id"]) == "1671"
+        result["store_binding_status"] = "verified" if result["store_binding_verified"] else "mismatch"
         # DIA's robots.txt disallows its reduced-search endpoint. Do not call search_products.
-        # Its public category/offer listings are separate permitted routes.
+        # Its public category/offer listings are separate permitted routes. Preserve raw
+        # results for diagnosis, but never mark them as local offers after a store mismatch.
         offers = client.get_offers()
         result["offers_count"] = len(offers)
+        result["offers_store_verified"] = result["store_binding_verified"]
         result["offers"] = [compact(p) for p in offers]
         result["relevant_offers"] = {
             query: [compact(p) for p in offers if terms_match(p.name, query)][:30]
