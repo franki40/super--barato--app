@@ -4,7 +4,7 @@ on:
   pull_request:
     paths:
       - "backend/**"
-      - "experiments/supermercapy_46001.py"
+      - "experiments/**"
       - "experiments/requirements-supermercapy.txt"
       - ".github/workflows/backend-check.yml"
   workflow_dispatch:
