@@ -22,6 +22,7 @@ from app.schemas import (
     HealthResponse,
     NearbyStore,
     SupermarketStatus,
+    LiveCheapestResponse,
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -276,12 +277,12 @@ def cheapest_nearby(
     )
 
 
-@app.get("/api/v1/live-cheapest")
+@app.get("/api/v1/live-cheapest", response_model=LiveCheapestResponse)
 def live_cheapest(
     q: str = Query(..., min_length=2, max_length=100, description="Producto que se quiere buscar en vivo"),
     postal_code: str | None = Query(
         default=None,
-        pattern=r"^\\d{5}$",
+        pattern=r"^\d{5}$",
         description="Código postal español para resolver el almacén de Mercadona",
     ),
 ) -> dict:
