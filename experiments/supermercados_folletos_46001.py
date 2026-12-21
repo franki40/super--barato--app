@@ -352,16 +352,37 @@ def probe_carrefour_radar_flyer():
                 node.decompose()
             body_text = clean(soup.get_text(" ", strip=True))
             title = soup.title.get_text(" ", strip=True) if soup.title else None
-            # Conserva fragmentos alrededor de las etiquetas que separan productos y precios.
+            # Captura texto y estructura HTML de la zona de productos para descubrir
+            # cómo se relacionan los nombres visibles con los precios publicados.
             fragments = []
+            html_sections = []
             for marker in ("Productos en esta página", "En esta página del folleto"):
                 pos = body_text.casefold().find(marker.casefold())
                 if pos >= 0:
-                    fragments.append({"section": marker, "text": body_text[pos:pos + 2600]})
+                    fragments.append({"section": marker, "text": body_text[pos:pos + 4200]})
+                node = soup.find(string=re.compile(re.escape(marker), re.I))
+                if node:
+                    parent = node.parent
+                    for _ in range(3):
+                        if parent and parent.parent:
+                            parent = parent.parent
+                    html_sections.append({
+                        "section": marker,
+                        "html": str(parent)[:16000] if parent else "",
+                    })
+            product_attributes = []
+            for node in soup.find_all(True):
+                attrs = node.attrs
+                combined = " ".join(str(attrs.get(k, "")) for k in ("alt", "title", "aria-label", "data-name", "data-product", "class"))
+                if combined and (match_queries(combined) or PRICE_RE.search(combined)):
+                    product_attributes.append({"tag": node.name, "attributes": {k: str(v)[:400] for k, v in attrs.items() if k in ("alt", "title", "aria-label", "data-name", "data-product", "class", "href")}})
+                if len(product_attributes) >= 80:
+                    break
             report["pages"].append({
                 "page": page_number, "http_status": response.status_code,
                 "title": title, "page_text_length": len(body_text),
-                "fragments": fragments,
+                "fragments": fragments, "html_sections": html_sections,
+                "product_attributes": product_attributes,
                 "matching_queries": match_queries(body_text),
                 "price_mentions": PRICE_RE.findall(body_text)[:40],
             })
