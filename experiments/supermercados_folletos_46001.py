@@ -275,7 +275,7 @@ def extract_carrefour_public_flyer_pdf():
                     "text_length": len(page_text),
                     "sample": page_text[:2200],
                     "euro_symbols": page_text.count("€"),
-                    "decimal_candidates": re.findall(r"(?<!\\d)\\d{1,3}[,.]\\d{2}(?!\\d)", page_text)[:35],
+                    "decimal_candidates": re.findall(r"(?<!\d)\d{1,3}[,.]\d{2}(?!\d)", page_text)[:35],
                 })
             for hit in re.finditer(r".{0,70}(?:€|EUR).{0,70}", page_text, re.I | re.S):
                 if len(price_contexts) < 60:
