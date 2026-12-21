@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import urljoin
 
 import requests
+import fitz
 from bs4 import BeautifulSoup
 
 POSTAL_CODE = "46001"
@@ -240,6 +241,84 @@ def extract_carrefour_official_catalog():
     return report
 
 
+
+def extract_carrefour_public_flyer_pdf():
+    """Extrae texto real de un PDF público enlazado desde el índice de folletos de Valencia."""
+    pdf_url = "https://zmntypeqbdgzxdkpgdzm.supabase.co/storage/v1/object/public/chain-leaflets/carrefour/13970/folleto.pdf"
+    report = {
+        "chain": "Carrefour",
+        "source_type": "PDF de folleto Carrefour enlazado desde el índice público de Valencia",
+        "pdf_url": pdf_url,
+        "status": "not_accessible",
+        "offers": [],
+        "store_price_verified": False,
+        "store": {"name": "Carrefour Alfafar", "postal_code": "46910",
+                  "address": "Av. de la Albufera, s/n, Alfafar"},
+    }
+    try:
+        response = get(pdf_url)
+        if not response.content.startswith(b"%PDF"):
+            raise ValueError("La URL pública no ha devuelto un PDF válido")
+        document = fitz.open(stream=response.content, filetype="pdf")
+        offers, seen = [], set()
+        for page_number, page in enumerate(document, start=1):
+            lines = [clean(line) for line in page.get_text("text").splitlines()]
+            lines = [line for line in lines if line]
+            # Los folletos distribuyen nombre, precio y unidad en líneas contiguas.
+            for width in range(2, 7):
+                for start in range(max(0, len(lines) - width + 1)):
+                    text = " ".join(lines[start:start + width])
+                    matched = match_queries(text)
+                    prices = PRICE_RE.findall(text)
+                    if not matched or not prices:
+                        continue
+                    if "pasta" in matched and any(x in text.casefold() for x in ("dental", "dentífr", "pasta de dientes")):
+                        continue
+                    unit = re.search(r"(\d+[,.]\d{2})\s*€\s*/\s*(kg|l|ud)", text, re.I)
+                    item = {
+                        "name": text[:240],
+                        "text": text[:900],
+                        "price": float(prices[0].replace(",", ".")),
+                        "price_mentions": [p.replace(",", ".") for p in prices],
+                        "unit_price": float(unit.group(1).replace(",", ".")) if unit else None,
+                        "unit": unit.group(2).casefold() if unit else None,
+                        "matched_queries": matched,
+                        "page": page_number,
+                        "url": pdf_url,
+                        "price_basis": "precio impreso en folleto PDF; revisar condiciones de aplicación",
+                    }
+                    key = (tuple(matched), item["price"], page_number, text.casefold())
+                    if key not in seen:
+                        seen.add(key)
+                        offers.append(item)
+        document.close()
+        # Preferimos bloques cortos, que suelen corresponder a una ficha y no a toda la página.
+        compact = []
+        for item in offers:
+            if any(
+                item["page"] == other["page"]
+                and item["matched_queries"] == other["matched_queries"]
+                and item["price"] == other["price"]
+                and len(other["text"]) < len(item["text"])
+                and other["text"].casefold() in item["text"].casefold()
+                for other in offers if other is not item
+            ):
+                continue
+            compact.append(item)
+        report.update({
+            "status": "extracted" if compact else "pdf_read_no_matching_rows",
+            "pdf_pages": len(document) if not document.is_closed else None,
+            "offers": compact,
+            "relevant_offer_count": len(compact),
+            "extraction_method": "PyMuPDF text layer; no OCR",
+            "store_linkage": "Folleto listado para Valencia; la aplicación a Carrefour Alfafar debe confirmarse por condiciones impresas en el propio folleto.",
+            "note": "No se incorpora al comparador de tienda hasta confirmar que las condiciones del folleto incluyen este establecimiento y calcular promociones con sus requisitos.",
+        })
+    except Exception as exc:
+        report.update({"status": "failed", "error_type": type(exc).__name__, "error": str(exc)[:700]})
+    return report
+
+
 def extract_dia():
     return {
         "chain": "DIA",
@@ -260,11 +339,12 @@ def main():
         "generated_at": datetime.now().astimezone().isoformat(),
         "carrefour": extract_carrefour(),
         "carrefour_official_catalog": extract_carrefour_official_catalog(),
+        "carrefour_public_flyer_pdf": extract_carrefour_public_flyer_pdf(),
         "dia": extract_dia(),
         "policy": "No mezclar precios online con folleto físico. Los descuentos de multi-compra solo se convierten a precio efectivo cuando la regla y el número de unidades están claros. Un folleto acredita una promoción publicada, no stock en estantería.",
     }
     OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    for chain in ("carrefour", "carrefour_official_catalog", "dia"):
+    for chain in ("carrefour", "carrefour_official_catalog", "carrefour_public_flyer_pdf", "dia"):
         item = report[chain]
         offers = item.get("offers", [])
         print(f"{chain}: {item['status']}; offers={len(offers)}")
