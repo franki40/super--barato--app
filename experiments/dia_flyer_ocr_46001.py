@@ -20,7 +20,7 @@ STORE_PAGE = "https://www.dia.es/tiendas/buscador-folletos/valencia/valencia/460
 FLYER_PAGE = "https://www.kaufino.com/es/dia/dia-folleto-valido-a-partir-del-miercoles-16-12"
 OUT = Path("dia-flyer-ocr-46001.json")
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; SuperBaratoResearch/1.0)"}
-PRICE_RE = re.compile(r"(?<!\\d)(\\d{1,2}[,.]\\d{2})\\s*€")
+PRICE_RE = re.compile(r"(?<!\d)(\d{1,2}[,.]\d{2})\s*€")
 QUERIES = (
     "leche entera", "huevos", "aceite de oliva", "arroz", "pasta",
     "cafe molido", "pollo", "tomate", "platano", "manzana", "yogur",
@@ -62,12 +62,12 @@ def main() -> None:
         for img in soup.select("img[src]"):
             alt = " ".join((img.get("alt") or "").split())
             src = urljoin(FLYER_PAGE, img.get("src", ""))
-            if "dia" not in norm(alt) or "pagina" not in norm(alt) or not re.search(r"pagina\\s+\\d+", norm(alt)):
+            if "dia" not in norm(alt) or "pagina" not in norm(alt) or not re.search(r"pagina\s+\d+", norm(alt)):
                 continue
             if src in seen:
                 continue
             seen.add(src)
-            page_match = re.search(r"pagina\\s+(\\d+)", norm(alt))
+            page_match = re.search(r"pagina\s+(\d+)", norm(alt))
             images.append({"page": int(page_match.group(1)), "alt": alt, "url": src})
         images.sort(key=lambda item: item["page"])
         report["flyer_images"] = images
@@ -91,8 +91,8 @@ def main() -> None:
                 )
                 if proc.returncode != 0:
                     raise RuntimeError(f"Tesseract falló en página {item['page']}: {proc.stderr[:300]}")
-                lines = [re.sub(r"\\s+", " ", line).strip() for line in proc.stdout.splitlines() if line.strip()]
-                page_text = "\\n".join(lines)
+                lines = [re.sub(r"\s+", " ", line).strip() for line in proc.stdout.splitlines() if line.strip()]
+                page_text = "\n".join(lines)
                 matches = []
                 for index, line in enumerate(lines):
                     normalized_line = norm(line)
