@@ -1,0 +1,39 @@
+name: Diagnóstico OCR del folleto PDF de DIA
+on:
+  pull_request:
+    paths:
+      - "backend/scripts/dia_folleto_ocr_diagnostic.py"
+      - ".github/workflows/dia-folleto-ocr-diagnostic.yml"
+  push:
+    branches:
+      - "prueba/dia-folletos"
+    paths:
+      - "backend/scripts/dia_folleto_ocr_diagnostic.py"
+      - ".github/workflows/dia-folleto-ocr-diagnostic.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dia-folleto-ocr-diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar Tesseract, Poppler y paquete de idioma español
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-spa poppler-utils
+      - name: Instalar dependencias Python
+        run: pip install httpx pdf2image pytesseract pillow
+      - name: Ejecutar OCR sobre el folleto y detectar precios
+        run: python backend/scripts/dia_folleto_ocr_diagnostic.py
+      - name: Guardar páginas renderizadas para inspección manual
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: folleto-dia-paginas-png
+          path: folleto-pagina-*.png
+          if-no-files-found: ignore
