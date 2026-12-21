@@ -1,0 +1,38 @@
+name: Investigar folletos Carrefour con JavaScript
+
+on:
+  push:
+    branches:
+      - experimento/carrefour-folletos
+    paths:
+      - "tools/carrefour-folletos-js-probe.mjs"
+      - ".github/workflows/carrefour-folletos-js-probe.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Instalar Playwright estándar
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Abrir folletos públicos y observar la carga JavaScript
+        run: node tools/carrefour-folletos-js-probe.mjs
+      - name: Guardar informe técnico
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: carrefour-folletos-js-probe
+          path: artifacts/carrefour-folletos-js-probe.json
+          if-no-files-found: warn
+          retention-days: 7
