@@ -57,6 +57,7 @@ def main() -> None:
         "pdf_pages": 0,
         "candidate_matches": [],
         "scope": "chain_flyer; store_stock_unverified",
+        "expected_validity": "2026-12-16/2026-12-22",
         "policy": "El folleto de cadena no demuestra stock en la tienda concreta. No publicar como precio local sin validar producto, unidad, promoción, vigencia y disponibilidad.",
     }
     try:
@@ -67,6 +68,13 @@ def main() -> None:
         document = fitz.open(stream=response.content, filetype="pdf")
         report["pdf_pages"] = document.page_count
         report["pdf_bytes"] = len(response.content)
+        cover_text = document[0].get_text("text")
+        report["cover_text_preview"] = cover_text[:500]
+        # Fail closed: never read a cached/old leaflet as if it were the current week.
+        cover_norm = norm(cover_text)
+        if not (("16/12" in cover_norm or "16 / 12" in cover_norm)
+                and ("22/12" in cover_norm or "22 / 12" in cover_norm)):
+            raise RuntimeError("El PDF descargado no acredita la vigencia 16/12–22/12/2026; se descarta para evitar precios caducados.")
         for page_index, page in enumerate(document):
             raw_text = page.get_text("text")
             if not raw_text.strip():
