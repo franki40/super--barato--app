@@ -36,17 +36,21 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r experiments/requirements-supermercapy.txt
-          python -m pip install -r experiments/requirements-supermercapy.txt
+      - name: Extraer texto del PDF público DIA
+        timeout-minutes: 3
+        run: python experiments/dia_flyer_ocr_46001.py
       - name: Consultar fuentes públicas por CP 46001
+        timeout-minutes: 5
         run: python experiments/supermercapy_46001.py
       - name: Consultar ofertas y folletos
+        timeout-minutes: 5
         run: python experiments/supermercapy_offers_46001.py
       - name: Evaluar Carrefour y DIA
+        timeout-minutes: 5
         run: python experiments/supermercapy_carrefour_dia_46001.py
       - name: Extraer folletos vinculados a tiendas
+        timeout-minutes: 5
         run: python experiments/supermercados_folletos_46001.py
-      - name: Extraer texto del PDF público DIA
-        run: python experiments/dia_flyer_ocr_46001.py
       - name: Guardar informe JSON
         uses: actions/upload-artifact@v4
         if: always()
