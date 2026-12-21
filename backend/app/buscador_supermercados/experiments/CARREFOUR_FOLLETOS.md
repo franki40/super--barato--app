@@ -198,3 +198,49 @@ No se intenta resolver el desafío ni modificar el navegador para eludirlo. La v
 - No tocar `main`, Render, la base de datos, Android ni los scrapers de Mercadona, Consum o Lidl.
 
 La comprobación no ha encontrado una fuente nueva válida para Carrefour, pero sí ha descartado con evidencia reproducible la vía de cargar los folletos oficiales con un navegador JavaScript estándar desde el runner utilizado.
+
+
+## Segunda ronda: folletos de otras provincias y formatos (21/12/2026)
+
+Se han contrastado catálogos por provincia y fichas de tiendas fuera de Valencia:
+
+- A Coruña (Alfonso Molina y Los Rosales): aparecen los folletos nacionales y campañas con precios de alimentación; la página provincial incluye además una campaña breve del 21 al 24 de diciembre. No se aprecia una edición provincial independiente en la muestra consultada.
+- Alicante (Gran Vía y Puerta de Alicante): catálogo coincidente con el patrón nacional.
+- Málaga (Alameda, Rosaleda y Los Patios): catálogo coincidente con el patrón nacional para hipermercados.
+- Murcia (Atalayas, Zaraiche e Infante): mismo patrón nacional.
+- Barcelona: mismo catálogo general; la versión en catalán traduce los nombres de los productos, no implica precios distintos.
+- Zaragoza: catálogo nacional, con los mismos folletos y vigencias.
+
+Fuentes de los catálogos provinciales consultados:
+- https://milloo.me/es/a-coruna/folleto/carrefour
+- https://milloo.me/es/alicante/folleto/carrefour
+- https://milloo.me/es/malaga/folleto/carrefour
+- https://milloo.me/es/murcia/folleto/carrefour
+- https://milloo.me/es/barcelona/folleto/carrefour
+- https://milloo.me/es/zaragoza/folleto/carrefour
+
+### Hallazgo nuevo: los formatos pequeños sí muestran folletos distintos
+
+En las fichas de algunos Carrefour Express/City/Market aparecen folletos locales distintos de los folletos generales de hipermercado:
+
+1. Carrefour Express, Paseo Antonio Machado 62, Málaga:
+   - Folleto propio del 18 de diciembre al 2 de enero.
+   - Ofertas tipo menú: café latte 250 ml + bollería por 1,75 €; refresco 50 cl + sándwich por 2,59 €; refresco + ensalada por 4,79 €.
+   - La ficha de Milloo vincula expresamente ese folleto con esa tienda.
+   - Página: https://milloo.me/es/tienda/carrefour/EhXau92nj7-carrefour-express-malaga-paseo-antonio-machado
+   - Folleto: https://milloo.me/es/folleto/carrefour/PmCPetCoPR-folleto-carrefour-del-18-de-diciembre-al-2-de-enero
+
+2. Carrefour City, Calle San Pablo 3, Sevilla:
+   - Folleto de cestas/lotes navideños del 3 de noviembre al 24 de diciembre, con lotes de 11,49 € en adelante.
+   - Página: https://milloo.me/es/tienda/carrefour/nxnQZbEdv0-carrefour-express-sevilla-calle-san-pablo
+   - Folleto: https://milloo.me/es/folleto/carrefour/3Ythhobd8y-folleto-carrefour-del-3-de-noviembre-al-24-de-diciembre
+
+3. Carrefour Market Juan Sebastián Elcano, Málaga:
+   - Ficha con folleto propio antiguo de cestas navideñas, no catálogo corriente de alimentación.
+   - Página: https://milloo.me/es/tienda/carrefour/2A3lXwew1h-carrefour-market-malaga-avenida-de-juan-sebastian-elcano
+
+Estos ejemplos confirman que los folletos pueden variar por formato/tienda, especialmente Express y City. Pero las ofertas encontradas son menús preparados o cestas de Navidad, no precios ordinarios de leche, huevos, arroz, aceite, etc. Además, Milloo es un agregador de folletos, no Carrefour; sus datos sirven para localizar y leer campañas, pero antes de usarlos en SuperBarato habría que validar que el folleto es oficial y que el precio se aplica en caja en esa tienda.
+
+### Conclusión de esta ronda
+
+La búsqueda por provincia no ha descubierto una edición alimentaria diferente para los hipermercados revisados. La pista más prometedora es separar el tratamiento por formato de tienda: hipermercado con folleto nacional, y Express/City/Market con posibles folletos locales. No se incorpora aún Carrefour al buscador porque no se ha validado una oferta ordinaria de alimentación con precio por kg/litro aplicable a la tienda física concreta.
