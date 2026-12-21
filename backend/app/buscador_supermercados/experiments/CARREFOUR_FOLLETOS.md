@@ -244,3 +244,53 @@ Estos ejemplos confirman que los folletos pueden variar por formato/tienda, espe
 ### Conclusión de esta ronda
 
 La búsqueda por provincia no ha descubierto una edición alimentaria diferente para los hipermercados revisados. La pista más prometedora es separar el tratamiento por formato de tienda: hipermercado con folleto nacional, y Express/City/Market con posibles folletos locales. No se incorpora aún Carrefour al buscador porque no se ha validado una oferta ordinaria de alimentación con precio por kg/litro aplicable a la tienda física concreta.
+
+
+## Tercera ronda: identificadores de folletos de tiendas Express y campañas de apertura (21/12/2026)
+
+Se han localizado y contrastado más fichas oficiales de Carrefour Express en Madrid, Málaga y Barcelona. Sus enlaces de folletos conducen a identificadores de centro diferentes de los hipermercados:
+- Carrefour City Calle Mayor 11, Madrid: `https://www.carrefour.es/5921/folletos.e`.
+- Carrefour Express Calle Especería 7, Málaga: `https://www.carrefour.es/8359/folletos.e`.
+- Carrefour Express Sant Antoni Abad 6-8, Barcelona: `https://www.carrefour.es/5384/folletos.e`.
+
+Las fichas oficiales enlazan explícitamente esos destinos desde el apartado «Folletos». Las páginas de destino vuelven a mostrar una aplicación JavaScript sin el contenido legible en HTML. La prueba Playwright anterior ya documentó que el navegador normal recibió 403 Cloudflare para otras tres tiendas; no se ha repetido ni intentado eludir ese bloqueo.
+
+### Hallazgo útil: folletos de apertura de Express con alimentación y precios por unidad
+
+Un agregador de folletos (Milloo, no Carrefour) ha indexado campañas de apertura de Carrefour Express con fechas, dirección y ofertas de productos alimentarios. Ejemplos:
+
+**Valencia, Calle Padre Huérfanos 14**
+- Folleto del 27 de noviembre al 11 de diciembre: atún Carrefour Classic pack 3 a 2,79 €, cookies 225 g a 1,49 €, naranja de mesa a 1,25 €/kg, barra de pan 250 g a 0,47 €, yogur griego pack 6 a 1,50 €.
+- Es un folleto ya caducado; no usar precios actuales.
+- Ficha: https://milloo.me/es/tienda/carrefour/6NRndfzDS2-carrefour-express-valencia-calle-padre-huerfanos
+- Folleto: https://milloo.me/es/folleto/carrefour/DrgjcHenZZ-folleto-carrefour-del-27-de-noviembre-al-11-de-diciembre
+
+**Valladolid, campaña de apertura Express**
+- Folleto del 11 al 26 de diciembre, más de 300 productos según el agregador.
+- Incluye naranja a 1,25 €/kg, pan 250 g a 0,47 €, yogur griego pack 6 a 1,50 €, arroz largo Carrefour Classic 1 kg a 1,35 €, leche Gaza 1 l: semidesnatada 1,05 €, entera 1,09 €, desnatada 1,00 €.
+- La leche es una marca/proveedor regional (Gaza) y el folleto está vinculado a la apertura de Valladolid; no extrapolarla a Valencia.
+- Fuente: https://milloo.me/es/folleto/carrefour/IA7ckirMmS-folleto-carrefour-del-11-al-26-de-diciembre
+
+**Son Ferriol, Mallorca, campaña de apertura Express**
+- Folleto del 17 al 31 de diciembre.
+- Incluye naranja a 1,25 €/kg, pan 250 g a 0,47 €, yogur griego pack 6 a 1,50 €, arroz largo Carrefour Classic 1 kg a 1,35 €, además de aceitunas y productos locales.
+- Fuente: https://milloo.me/es/folleto/carrefour/UTzxc3Twls-folleto-carrefour-del-17-al-31-de-diciembre
+
+**Valencia, folletos de proximidad vigentes**
+- La página provincial de Milloo muestra folletos generales de Carrefour y folletos de promociones locales de Express (menús y campañas de apertura).
+- La campaña de menús (café+bollería 1,75 €, refresco+sándwich 2,59 €) aparece asociada a varias tiendas y fechas de validez que llegan al 31 de diciembre; no es una oferta de precio unitario para ingredientes básicos.
+- Página: https://milloo.me/es/valencia/folleto/carrefour
+
+### Qué aporta esta pista y qué no
+
+1. Ya hay evidencia de que algunos Express tienen folletos/campañas de apertura con productos básicos, precios exactos, cantidades y vigencia; no todo se limita a menús preparados o cestas.
+2. El agregador extrae texto de las páginas de los folletos y enlaza las ofertas con una tienda concreta. Esto podría servir como fuente de descubrimiento y OCR/lectura automática de folletos.
+3. No demuestra que todos los Express tengan un folleto local activo, ni que la oferta de apertura se aplique a otros centros.
+4. Milloo no es una fuente oficial de Carrefour. Antes de usar esos precios como precio físico en SuperBarato habría que verificar el folleto original (imagen/PDF), dirección/tienda, fechas, condiciones y si el precio es de caja.
+5. Los precios de apertura caducados se descartan. Los precios de Valladolid no se aplican a Valencia. Las promociones nacionales 3x2 se mantienen separadas de las ofertas locales.
+
+### Estado técnico
+
+- Nueva pista para el adaptador futuro: índice público de folletos por tienda y páginas de folleto con texto de producto, cantidad, precio y vigencia.
+- No se ha implementado integración, no se ha añadido Carrefour a `SEARCHERS` y no se ha usado scraping de la tienda online como sustituto del precio físico.
+- Próximo trabajo: ampliar la muestra de folletos locales de apertura/Express en las provincias ya investigadas y buscar una forma de validar el folleto original con el establecimiento exacto, sin usar cuentas ni claves ni sortear bloqueos.
