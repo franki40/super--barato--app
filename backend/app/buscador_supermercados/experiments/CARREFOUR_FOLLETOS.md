@@ -131,3 +131,27 @@ Esto aporta una pista de alcance: algunas campañas de folleto son nacionales y 
 La clave parcial encontrada es el identificador interno de tienda en la ruta `/{CODIGO_TIENDA}/folletos.e`. Permite relacionar la ficha de cada centro con su sección de folletos, pero el contenido lo carga una aplicación JavaScript no expuesta en la respuesta HTML que podemos consultar. El folleto 3x2 parece nacional en la muestra revisada; las condiciones impresas en cada oferta determinan si se aplica a todos los formatos/tiendas.
 
 No se ha encontrado todavía un endpoint oficial público, PDF oficial descargable desde esa ruta, ni una relación fiable entre el folleto y el precio de caja de un hipermercado concreto. Carrefour no se añade aún a `SEARCHERS`.
+
+
+## Nueva vía técnica: ejecutar JavaScript de la página (21/12/2026)
+
+Se confirma que tiene sentido probar un navegador JavaScript real para esta página, en lugar de analizar solo el HTML inicial. El folleto usa una aplicación cliente y el HTML estático no incluye su contenido.
+
+Se localizó un proyecto público de GitHub que recorre catálogos de Carrefour con Puppeteer y exporta resultados a JSON/CSV/HTML:
+- https://github.com/gllera/carrefour
+
+Ese proyecto demuestra que el catálogo de promociones puede leerse desde un navegador automatizado, pero incluye un plugin stealth para reducir la detección. **No se reutiliza esa parte ni se adoptan técnicas de evasión.** Tampoco demuestra que la aplicación de folletos por tienda use el mismo origen de datos que las páginas de promociones nacionales.
+
+### Prueba permitida propuesta
+
+La siguiente prueba debe usar Playwright o Puppeteer estándar, sin stealth, sin rotación de IP, sin modificar huellas, sin resolver CAPTCHA y sin intentar superar respuestas 403:
+1. Abrir la URL pública del folleto de una tienda (por ejemplo `https://www.carrefour.es/0001/folletos.e`) en Chromium normal.
+2. Esperar a que termine la carga normal de JavaScript.
+3. Registrar únicamente las URL y metadatos de las peticiones/respuestas públicas que la propia página realiza para cargar su folleto.
+4. Si aparece un documento público PDF/JSON/HTML con productos y condiciones, comprobar su asociación con el código de tienda.
+5. Si la página exige acceso, CAPTCHA o devuelve un bloqueo, detener la prueba y documentarlo; no intentar evitarlo.
+6. No guardar cookies, credenciales ni datos personales.
+
+### Estado
+
+La prueba de navegador aún no se ha ejecutado desde el entorno de desarrollo, porque la integración disponible de GitHub permite inspeccionar y editar el repositorio, pero no ejecutar un navegador Chromium contra Carrefour. No se afirma que se haya descubierto ya el endpoint del folleto. El paso siguiente es ejecutar esta prueba estándar en un entorno autorizado y solo después implementar un lector si el contenido público está disponible.
