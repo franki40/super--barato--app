@@ -72,3 +72,22 @@ Fuentes oficiales revisadas:
 ### Resultado de esta comprobación
 
 No aparece una vía oficial pública nueva que permita obtener simultáneamente folleto legible, precio local de caja y ámbito de tienda. No se debe implementar un scraper que trate la página de ofertas online como si fuese el folleto del hipermercado. La rama queda preparada y documentada, pero Carrefour todavía no es una fuente válida para declarar el ganador físico.
+
+
+## Comprobación específica: Carrefour Alfafar (21/12/2026)
+
+Tienda oficial:
+- Carrefour Alfafar, Avenida de la Albufera s/n, 46910 Alfafar.
+- Ficha oficial: https://www.carrefour.es/tiendas-carrefour/hipermercados/carrefour/alfafar_valencia.aspx
+- La ficha tiene un apartado «Folletos» y enlaza a `https://www.carrefour.es/0001/folletos.e`.
+- El catálogo vuelve a cargar como aplicación JavaScript; la lectura HTML accesible no contiene las páginas ni las ofertas.
+
+Fuentes secundarias consultadas:
+- Milloo muestra varios folletos atribuidos a Carrefour Alfafar, con títulos, fechas y algunos productos/precios: https://milloo.me/es/tienda/carrefour/F0MstifV7o-carrefour-alfafar-avenida-de-la-albufera
+- RadarSuper indica que el folleto 3x2 del 11 al 28 de diciembre es una edición nacional de 96 páginas y que Alfafar figura como tienda: https://radarsuper.com/c/valencia/alfafar/carrefour-alfafar-valencia
+
+Estas webs secundarias sirven para descubrir folletos y referencias, pero no son una fuente oficial verificable de precio de caja. RadarSuper declara además que los precios que muestra son del catálogo online y pueden variar por promociones locales. No se incorporan esos precios al ganador físico.
+
+### Conclusión Alfafar
+
+La ficha oficial confirma que Alfafar tiene un enlace de folletos propio (identificador `0001`), distinto del que se observó en Campanar (`0012`). Es un indicio útil para investigar la asociación tienda-folleto, pero el contenido oficial sigue sin estar disponible en el HTML accesible y no se ha validado precio local de caja. Carrefour Alfafar todavía no puede entrar como fuente de precio físico en SuperBarato.
