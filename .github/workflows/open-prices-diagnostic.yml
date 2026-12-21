@@ -1,0 +1,28 @@
+name: Diagnóstico de cobertura de Open Prices en Valencia
+on:
+  pull_request:
+    paths:
+      - "backend/scripts/open_prices_diagnostic.py"
+      - ".github/workflows/open-prices-diagnostic.yml"
+  push:
+    branches:
+      - "prueba/open-prices"
+    paths:
+      - "backend/scripts/open_prices_diagnostic.py"
+      - ".github/workflows/open-prices-diagnostic.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  open-prices-diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar httpx
+        run: pip install httpx
+      - name: Consultar cobertura real de Open Prices en Valencia
+        run: python backend/scripts/open_prices_diagnostic.py
