@@ -32,11 +32,10 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Instalar OCR y cliente fijado
+      - name: Instalar dependencias de consulta y PDF
         run: |
-          sudo apt-get update
-          sudo apt-get install -y tesseract-ocr tesseract-ocr-spa
           python -m pip install --upgrade pip
+          python -m pip install -r experiments/requirements-supermercapy.txt
           python -m pip install -r experiments/requirements-supermercapy.txt
       - name: Consultar fuentes públicas por CP 46001
         run: python experiments/supermercapy_46001.py
