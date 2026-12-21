@@ -190,6 +190,56 @@ def extract_carrefour():
     return result
 
 
+
+def extract_carrefour_official_catalog():
+    """Fallback oficial: captura catálogo de campaña con precio/unidad; no lo atribuye a tienda sin prueba."""
+    urls = (
+        "https://www.carrefour.es/supermercado/ofertas3x2dic26/ofertas3x2dic26/g",
+        "https://www.carrefour.es/supermercado/ofertasdic26/ofertasdic26/g",
+    )
+    report = {"source_type": "catálogo oficial Carrefour de campañas", "status": "not_accessible",
+              "offers": [], "store_price_verified": False}
+    errors = []
+    for url in urls:
+        try:
+            response = get(url)
+            soup = BeautifulSoup(response.text, "html.parser")
+            found = extract_dom_offers(soup, url)
+            for node in soup.select("article, li, [class*='product'], [class*='Product'], [class*='card']"):
+                text = clean(node.get_text(" ", strip=True))
+                if not text or len(text) > 1000:
+                    continue
+                matches = match_queries(text)
+                prices = PRICE_RE.findall(text)
+                unit = re.search(r"(\d+[,.]\d{2})\s*€\s*/\s*(kg|l|ud)", text, re.I)
+                if not matches or not prices:
+                    continue
+                found.append({
+                    "name": text[:240], "text": text[:900],
+                    "price": float(prices[0].replace(",", ".")),
+                    "price_mentions": [p.replace(",", ".") for p in prices],
+                    "unit_price": float(unit.group(1).replace(",", ".")) if unit else None,
+                    "unit": unit.group(2).casefold() if unit else None,
+                    "matched_queries": matches, "url": url,
+                })
+            unique = {}
+            for item in found:
+                key = (tuple(item.get("matched_queries", [])), item.get("price"), item.get("text", "").casefold())
+                unique[key] = item
+            report.update({
+                "status": "catalog_extracted" if unique else "catalog_no_matching_rows",
+                "catalog_url": url,
+                "offers": list(unique.values()),
+                "note": "Precio publicado en catálogo oficial; no se incorpora al comparador físico hasta confirmar que la campaña se aplica a la tienda concreta.",
+            })
+            if unique:
+                return report
+        except Exception as exc:
+            errors.append(type(exc).__name__ + ": " + str(exc)[:300])
+    report["errors"] = errors
+    return report
+
+
 def extract_dia():
     return {
         "chain": "DIA",
@@ -209,11 +259,12 @@ def main():
         "postal_code": POSTAL_CODE,
         "generated_at": datetime.now().astimezone().isoformat(),
         "carrefour": extract_carrefour(),
+        "carrefour_official_catalog": extract_carrefour_official_catalog(),
         "dia": extract_dia(),
         "policy": "No mezclar precios online con folleto físico. Los descuentos de multi-compra solo se convierten a precio efectivo cuando la regla y el número de unidades están claros. Un folleto acredita una promoción publicada, no stock en estantería.",
     }
     OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    for chain in ("carrefour", "dia"):
+    for chain in ("carrefour", "carrefour_official_catalog", "dia"):
         item = report[chain]
         offers = item.get("offers", [])
         print(f"{chain}: {item['status']}; offers={len(offers)}")
