@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "backend/**"
+      - "experiments/**"
+      - "experiments/requirements-supermercapy.txt"
       - ".github/workflows/backend-check.yml"
   workflow_dispatch:
 
@@ -19,3 +21,46 @@ jobs:
           python-version: "3.11"
       - name: Comprobar sintaxis del backend
         run: python -m compileall -q backend/app
+
+  live-evaluation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependencias de consulta y PDF
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r experiments/requirements-supermercapy.txt
+      - name: Extraer texto del PDF público DIA
+        timeout-minutes: 3
+        run: python experiments/dia_flyer_ocr_46001.py
+      - name: Consultar fuentes públicas por CP 46001
+        timeout-minutes: 5
+        run: python experiments/supermercapy_46001.py
+      - name: Consultar ofertas y folletos
+        timeout-minutes: 5
+        run: python experiments/supermercapy_offers_46001.py
+      - name: Evaluar Carrefour y DIA
+        timeout-minutes: 5
+        run: python experiments/supermercapy_carrefour_dia_46001.py
+      - name: Extraer folletos vinculados a tiendas
+        timeout-minutes: 5
+        run: python experiments/supermercados_folletos_46001.py
+      - name: Guardar informe JSON
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: supermercapy-46001-report
+          path: |
+            supermercapy-46001-report.json
+            supermercapy-46001-offers.json
+            supermercapy-carrefour-dia-46001.json
+            supermercados-folletos-46001.json
+            dia-flyer-ocr-46001.json
+          if-no-files-found: warn
+          retention-days: 7

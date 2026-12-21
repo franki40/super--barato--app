@@ -1,0 +1,120 @@
+"""Extrae texto del PDF público del folleto DIA; candidatos diagnósticos, no integración."""
+from __future__ import annotations
+
+import json
+import re
+import unicodedata
+from datetime import datetime
+from pathlib import Path
+
+import fitz
+import requests
+
+POSTAL_CODE = "46001"
+STORE_ID = "1671"
+STORE_ADDRESS = "Av. de l'Oest, 19, Valencia 46001"
+STORE_PAGE = "https://www.dia.es/tiendas/buscador-folletos/valencia/valencia/46001/1671"
+FLYER_PAGE = "https://www.kaufino.com/es/dia/dia-folleto-valido-a-partir-del-miercoles-16-12"
+PDF_URL = "https://folletosdia.es/FOLLETO/C-FS/AN_MLT108SIVACS_T108.pdf"
+OUT = Path("dia-flyer-ocr-46001.json")
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; SuperBaratoResearch/1.0)"}
+PRICE_RE = re.compile(r"(?<!\d)(\d{1,2}[,.]\d{2})\s*€")
+QUERIES = {
+    "leche entera": ("leche", "entera"),
+    "huevos": ("huevos",),
+    "aceite de oliva": ("aceite", "oliva"),
+    "arroz": ("arroz",),
+    "pasta": ("pasta",),
+    "cafe molido": ("cafe", "molido"),
+    "pollo": ("pollo",),
+    "tomate": ("tomate",),
+    "platano": ("banana", "platano"),
+    "manzana": ("manzana",),
+    "yogur": ("yogur",),
+    "queso": ("queso",),
+    "atun": ("atun",),
+    "agua": ("agua",),
+    "azucar": ("azucar",),
+}
+
+
+def norm(value: str) -> str:
+    value = unicodedata.normalize("NFD", value.casefold())
+    return "".join(ch for ch in value if unicodedata.category(ch) != "Mn")
+
+
+def main() -> None:
+    report = {
+        "chain": "DIA",
+        "postal_code": POSTAL_CODE,
+        "store_id": STORE_ID,
+        "store_address": STORE_ADDRESS,
+        "official_store_page": STORE_PAGE,
+        "flyer_page": FLYER_PAGE,
+        "pdf_url": PDF_URL,
+        "generated_at": datetime.now().astimezone().isoformat(),
+        "status": "not_started",
+        "pdf_pages": 0,
+        "candidate_matches": [],
+        "scope": "chain_flyer; store_stock_unverified",
+        "expected_validity": "2026-12-16/2026-12-22",
+        "policy": "El folleto de cadena no demuestra stock en la tienda concreta. No publicar como precio local sin validar producto, unidad, promoción, vigencia y disponibilidad.",
+    }
+    try:
+        response = requests.get(PDF_URL, headers=HEADERS, timeout=45)
+        response.raise_for_status()
+        if not response.content.startswith(b"%PDF"):
+            raise RuntimeError(f"La fuente no devolvió PDF (content-type={response.headers.get('content-type')})")
+        document = fitz.open(stream=response.content, filetype="pdf")
+        report["pdf_pages"] = document.page_count
+        report["pdf_bytes"] = len(response.content)
+        cover_text = document[0].get_text("text")
+        report["cover_text_preview"] = cover_text[:500]
+        # Fail closed: never read a cached/old leaflet as if it were the current week.
+        cover_norm = norm(cover_text)
+        if not (("16/12" in cover_norm or "16 / 12" in cover_norm)
+                and ("22/12" in cover_norm or "22 / 12" in cover_norm)):
+            raise RuntimeError("El PDF descargado no acredita la vigencia 16/12–22/12/2026; se descarta para evitar precios caducados.")
+        for page_index, page in enumerate(document):
+            raw_text = page.get_text("text")
+            if not raw_text.strip():
+                continue
+            lines = [re.sub(r"\s+", " ", line).strip() for line in raw_text.splitlines() if line.strip()]
+            page_norm = norm("\n".join(lines))
+            for query, alternatives in QUERIES.items():
+                found = [term for term in alternatives if norm(term) in page_norm]
+                if not found:
+                    continue
+                relevant_lines = []
+                for index, line in enumerate(lines):
+                    line_norm = norm(line)
+                    if any(norm(term) in line_norm for term in alternatives):
+                        relevant_lines.extend(lines[max(0, index - 1):min(len(lines), index + 4)])
+                # Preserve order and remove repeated lines without losing adjacent price context.
+                nearby = list(dict.fromkeys(relevant_lines))[:24]
+                prices = [m.group(1).replace(",", ".") for line in nearby for m in PRICE_RE.finditer(line)]
+                report["candidate_matches"].append({
+                    "query": query,
+                    "page": page_index + 1,
+                    "matched_terms": found,
+                    "nearby_text": nearby,
+                    "price_tokens_for_manual_review": prices,
+                    "review_required": True,
+                })
+        report["status"] = "pdf_text_extracted_review_required"
+        document.close()
+    except Exception as exc:
+        report["status"] = "failed"
+        report["error_type"] = type(exc).__name__
+        report["error"] = str(exc)[:700]
+    OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"DIA flyer PDF: {report['status']}; pages={report['pdf_pages']}; "
+          f"candidates={len(report['candidate_matches'])}")
+    for item in report["candidate_matches"][:40]:
+        print(f"  p.{item['page']} {item['query']}: prices={item['price_tokens_for_manual_review']}")
+    if report.get("error"):
+        print("ERROR:", report["error"])
+
+
+if __name__ == "__main__":
+    main()
