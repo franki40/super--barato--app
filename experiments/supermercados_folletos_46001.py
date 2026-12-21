@@ -262,9 +262,24 @@ def extract_carrefour_public_flyer_pdf():
         document = fitz.open(stream=response.content, filetype="pdf")
         pdf_pages = len(document)
         offers, seen = [], set()
+        page_diagnostics = []
+        price_contexts = []
         for page_number, page in enumerate(document, start=1):
-            lines = [clean(line) for line in page.get_text("text").splitlines()]
+            page_text = page.get_text("text")
+            lines = [clean(line) for line in page_text.splitlines()]
             lines = [line for line in lines if line]
+            # Diagnóstico de capa de texto para adaptar el parser a la maquetación real del folleto.
+            if page_number <= 8:
+                page_diagnostics.append({
+                    "page": page_number,
+                    "text_length": len(page_text),
+                    "sample": page_text[:2200],
+                    "euro_symbols": page_text.count("€"),
+                    "decimal_candidates": re.findall(r"(?<!\\d)\\d{1,3}[,.]\\d{2}(?!\\d)", page_text)[:35],
+                })
+            for hit in re.finditer(r".{0,70}(?:€|EUR).{0,70}", page_text, re.I | re.S):
+                if len(price_contexts) < 60:
+                    price_contexts.append({"page": page_number, "context": clean(hit.group(0))[:180]})
             # Los folletos distribuyen nombre, precio y unidad en líneas contiguas.
             for width in range(2, 7):
                 for start in range(max(0, len(lines) - width + 1)):
@@ -309,6 +324,8 @@ def extract_carrefour_public_flyer_pdf():
         report.update({
             "status": "extracted" if compact else "pdf_read_no_matching_rows",
             "pdf_pages": pdf_pages,
+            "text_layer_diagnostics": page_diagnostics,
+            "price_contexts": price_contexts,
             "offers": compact,
             "relevant_offer_count": len(compact),
             "extraction_method": "PyMuPDF text layer; no OCR",
