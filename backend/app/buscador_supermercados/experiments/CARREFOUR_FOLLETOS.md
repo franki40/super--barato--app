@@ -171,3 +171,30 @@ Ejecución inicial:
 - No se ha identificado todavía el endpoint del folleto ni se ha añadido Carrefour al buscador.
 
 Esta prueba solo investiga la carga pública del folleto. No accede a cuentas ni realiza compras, y no modifica los scrapers de Mercadona, Consum o Lidl.
+
+
+## Resultado final de la prueba Playwright (21/12/2026)
+
+La ejecución real de GitHub Actions terminó correctamente a nivel técnico:
+- Run: https://github.com/franki40/super--barato--app/actions/runs/50864701752
+- Resultado del workflow: `success`.
+- El navegador Chromium estándar se instaló y ejecutó el script sin errores del propio proceso.
+- Artefacto generado: `carrefour-folletos-js-probe`.
+
+**Resultado de las tres tiendas: bloqueo HTTP 403 de Cloudflare.**
+- Alfafar (`0001`): HTTP 403; título de página «Attention Required! | Cloudflare».
+- Campanar (`0012`): HTTP 403; mismo bloqueo.
+- Madrid Sur (`0203`): HTTP 403; mismo bloqueo.
+
+El navegador recibió únicamente la página de bloqueo y los recursos de la pantalla de Cloudflare. No apareció ninguna llamada pública con el folleto, ni PDF, JSON, HTML de productos, imágenes de páginas o enlaces de catálogo. Por tanto, JavaScript estándar no desbloquea el folleto: el servidor detiene la navegación antes de entregar la aplicación.
+
+No se intenta resolver el desafío ni modificar el navegador para eludirlo. La vía de Playwright queda probada y cerrada bajo las condiciones actuales.
+
+### Decisión
+
+- No integrar Carrefour en el buscador de precios físicos.
+- No usar los precios del catálogo online como sustituto del precio en caja.
+- Mantener la documentación y el script en esta rama experimental.
+- No tocar `main`, Render, la base de datos, Android ni los scrapers de Mercadona, Consum o Lidl.
+
+La comprobación no ha encontrado una fuente nueva válida para Carrefour, pero sí ha descartado con evidencia reproducible la vía de cargar los folletos oficiales con un navegador JavaScript estándar desde el runner utilizado.
