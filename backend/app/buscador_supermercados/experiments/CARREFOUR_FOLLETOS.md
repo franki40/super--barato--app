@@ -155,3 +155,19 @@ La siguiente prueba debe usar Playwright o Puppeteer estándar, sin stealth, sin
 ### Estado
 
 La prueba de navegador aún no se ha ejecutado desde el entorno de desarrollo, porque la integración disponible de GitHub permite inspeccionar y editar el repositorio, pero no ejecutar un navegador Chromium contra Carrefour. No se afirma que se haya descubierto ya el endpoint del folleto. El paso siguiente es ejecutar esta prueba estándar en un entorno autorizado y solo después implementar un lector si el contenido público está disponible.
+
+## Prueba real con JavaScript estándar preparada (21/12/2026)
+
+Se ha añadido en esta rama un pequeño experimento con Playwright estándar (Chromium normal, sin stealth ni técnicas de evasión):
+- Script: `tools/carrefour-folletos-js-probe.mjs`
+- Workflow: `.github/workflows/carrefour-folletos-js-probe.yml`
+- Tiendas de prueba: Alfafar (`0001`), Campanar (`0012`) y Madrid Sur (`0203`).
+
+El script abre las páginas públicas, espera la ejecución normal de JavaScript y registra solo metadatos de respuestas del propio dominio Carrefour (URL, estado HTTP, tipo de contenido y claves de JSON). No almacena cookies, credenciales ni datos personales. Si Carrefour devuelve un bloqueo, se limita a registrarlo; no intenta sortearlo. El informe se publica como artefacto de GitHub Actions.
+
+Ejecución inicial:
+- Run: https://github.com/franki40/super--barato--app/actions/runs/50864701752
+- Estado en la última comprobación: `queued`; aún no hay resultado del navegador.
+- No se ha identificado todavía el endpoint del folleto ni se ha añadido Carrefour al buscador.
+
+Esta prueba solo investiga la carga pública del folleto. No accede a cuentas ni realiza compras, y no modifica los scrapers de Mercadona, Consum o Lidl.
