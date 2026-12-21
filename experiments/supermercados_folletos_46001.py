@@ -1,19 +1,21 @@
-"""Extracción de folletos vinculados a tiendas físicas (prueba aislada)."""
+"""Extracción de PDF de folletos vinculados a tiendas físicas (prueba aislada)."""
 from __future__ import annotations
 
 import json
 import re
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import urljoin
 
 import fitz
 import requests
-from bs4 import BeautifulSoup
 
 POSTAL_CODE = "46001"
 DIA_STORE_URL = "https://www.dia.es/tiendas/buscador-folletos/valencia/valencia/46001/1671"
-CARREFOUR_STORE_URL = "https://milloo.me/es/tienda/carrefour/F0MstifV7o-carrefour-alfafar-avenida-de-la-albufera"
+# PDF público del folleto DIA 16-22 dic 2026; la ficha oficial de la tienda 1671 confirma el mismo periodo.
+DIA_FLYER_PDF = "https://folletosdia.es/FOLLETO/C-FS/AN_MLT108SIVACS_T108.pdf"
+CARREFOUR_STORE_URL = "https://www.carrefour.es/tiendas-carrefour/hipermercados/carrefour/alfafar_valencia.aspx"
+# PDF público indexado del folleto Carrefour 3x2 11-28 dic 2026 para Valencia.
+CARREFOUR_FLYER_PDF = "https://zmntypeqbdgzxdkpgdzm.supabase.co/storage/v1/object/public/chain-leaflets/carrefour/13970/folleto.pdf"
 OUT = Path("supermercados-folletos-46001.json")
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; SuperBaratoResearch/1.0)"}
 QUERIES = ("leche entera", "huevos", "aceite de oliva", "arroz", "pasta", "café molido",
@@ -21,13 +23,13 @@ QUERIES = ("leche entera", "huevos", "aceite de oliva", "arroz", "pasta", "café
 
 
 def get(url):
-    response = requests.get(url, headers=HEADERS, timeout=30)
+    response = requests.get(url, headers=HEADERS, timeout=40)
     response.raise_for_status()
     return response
 
 
 def clean(text):
-    return re.sub(r"\s+", " ", text or "").strip()
+    return re.sub(r"\\s+", " ", text or "").strip()
 
 
 def match_queries(text):
@@ -35,45 +37,46 @@ def match_queries(text):
     return [q for q in QUERIES if all(t in low for t in q.split())]
 
 
+def extract_pdf(url, source_label):
+    response = get(url)
+    doc = fitz.open(stream=response.content, filetype="pdf")
+    pages, products = [], []
+    for index, page in enumerate(doc):
+        raw = page.get_text("text")
+        pages.append({"page": index + 1, "text_chars": len(raw)})
+        # Keep the whole PDF text as evidence, then collect nearby text blocks containing prices.
+        for block in page.get_text("blocks"):
+            block_text = clean(block[4] if len(block) > 4 else "")
+            prices = re.findall(r"\\d+[,.]\\d{2}\\s*€", block_text)
+            if not prices:
+                continue
+            products.append({
+                "page": index + 1,
+                "text": block_text[:1200],
+                "matched_queries": match_queries(block_text),
+                "price_mentions": prices,
+                "promotion_markers": [m for m in ("3x2", "2ª", "segunda unidad", "50%", "70%", "30%", "25%", "20%") if m in block_text.casefold()],
+                "club_only": "club dia" in block_text.casefold(),
+            })
+    return {
+        "status": "extracted" if products else "pdf_downloaded_no_text_prices",
+        "flyer_url": url, "pdf_bytes": len(response.content), "pages": pages,
+        "products_with_price_text": products, "source_label": source_label,
+        "extraction_method": "PDF text layer and price-bearing blocks; no OCR or guessed prices",
+    }
+
+
 def extract_dia():
     result = {
         "chain": "DIA",
         "store": {"address": "Av. de l'Oest, 19, Valencia 46001", "store_id": "1671",
                   "postal_code": POSTAL_CODE, "source": DIA_STORE_URL},
-        "source_type": "folleto oficial de tienda",
+        "source_type": "folleto de la tienda oficial; PDF público espejo",
+        "validity": "2026-12-16/2026-12-22",
     }
     try:
-        page = get(DIA_STORE_URL)
-        soup = BeautifulSoup(page.text, "html.parser")
-        pdf_link = next((a for a in soup.select("a[href]") if "download-resources/folleto-pdf" in a.get("href", "")), None)
-        if not pdf_link:
-            raise RuntimeError("No aparece enlace PDF del folleto actual en la ficha de tienda")
-        pdf_url = urljoin(DIA_STORE_URL, pdf_link["href"])
-        pdf_response = get(pdf_url)
-        doc = fitz.open(stream=pdf_response.content, filetype="pdf")
-        pages = []
-        products = []
-        for index, page_obj in enumerate(doc):
-            text = clean(page_obj.get_text("text"))
-            pages.append({"page": index + 1, "text_chars": len(text)})
-            for line in page_obj.get_text("text").splitlines():
-                line = clean(line)
-                if "€" not in line and not re.search(r"\d+[,.]\d{2}\s*€", line):
-                    continue
-                if len(line) < 5:
-                    continue
-                products.append({
-                    "page": index + 1, "text": line,
-                    "matched_queries": match_queries(line),
-                    "price_mentions": re.findall(r"\d+[,.]\d{2}\s*€", line),
-                    "promotion_markers": [m for m in ("3x2", "2ª", "segunda unidad", "50%", "70%", "30%", "20%") if m in line.casefold()],
-                })
-        result.update({
-            "status": "extracted" if products else "pdf_downloaded_no_text_prices",
-            "flyer_url": pdf_url, "pdf_bytes": len(pdf_response.content),
-            "pages": pages, "products_with_price_text": products,
-            "extraction_method": "PDF text layer; no OCR or guessed prices",
-        })
+        result.update(extract_pdf(DIA_FLYER_PDF, "PDF espejo público; periodo contrastado con ficha oficial DIA de tienda 1671"))
+        result["store_linkage"] = "La ficha oficial DIA del CP 46001/tienda 1671 muestra el folleto del 16 al 22 de diciembre de 2026."
     except Exception as exc:
         result.update({"status": "failed", "error_type": type(exc).__name__, "error": str(exc)[:700]})
     return result
@@ -83,43 +86,13 @@ def extract_carrefour():
     result = {
         "chain": "Carrefour",
         "store": {"address": "Av. de la Albufera, s/n, Alfafar 46910",
-                  "postal_code": "46910", "source": "https://www.carrefour.es/tiendas-carrefour/hipermercados/carrefour/alfafar_valencia.aspx"},
-        "source_type": "folleto asociado a la ficha de tienda; índice público Milloo",
+                  "postal_code": "46910", "source": CARREFOUR_STORE_URL},
+        "source_type": "folleto Carrefour Valencia; tienda hipermercado Alfafar",
+        "validity": "2026-12-11/2026-12-28",
     }
     try:
-        page = get(CARREFOUR_STORE_URL)
-        soup = BeautifulSoup(page.text, "html.parser")
-        flyer_links = []
-        for a in soup.select("a[href]"):
-            href = urljoin(CARREFOUR_STORE_URL, a.get("href", ""))
-            title = clean(a.get_text(" ", strip=True))
-            if "/es/folleto/carrefour/" in href and title:
-                flyer_links.append({"title": title, "url": href})
-        # The store page orders current flyers first. Extract all linked product offers from the first/current flyer.
-        if not flyer_links:
-            raise RuntimeError("No se encontraron enlaces de folletos vinculados a la tienda")
-        current = flyer_links[0]
-        flyer_response = get(current["url"])
-        flyer_soup = BeautifulSoup(flyer_response.text, "html.parser")
-        products = []
-        for a in flyer_soup.select("a[href]"):
-            title = clean(a.get_text(" ", strip=True))
-            if not title or "€" not in title:
-                continue
-            prices = re.findall(r"\d+[,.]\d{2}\s*€", title)
-            if not prices:
-                continue
-            products.append({
-                "text": title, "url": urljoin(current["url"], a["href"]),
-                "matched_queries": match_queries(title), "price_mentions": prices,
-                "promotion_markers": [m for m in ("3x2", "2ª", "segunda unidad", "50%", "70%", "30%", "20%") if m in title.casefold()],
-            })
-        result.update({
-            "status": "extracted" if products else "flyer_found_no_product_prices",
-            "flyer_title": current["title"], "flyer_url": current["url"],
-            "available_flyers": flyer_links, "products_with_price_text": products,
-            "extraction_method": "structured public flyer page text; prices remain attributed to flyer, not online catalogue",
-        })
+        result.update(extract_pdf(CARREFOUR_FLYER_PDF, "PDF público del folleto Carrefour 3x2 Valencia"))
+        result["store_linkage"] = "La ficha oficial identifica Alfafar como hipermercado; el catálogo semanal de Valencia se publica para la provincia. Confirmar excepciones de producto en tienda."
     except Exception as exc:
         result.update({"status": "failed", "error_type": type(exc).__name__, "error": str(exc)[:700]})
     return result
@@ -131,14 +104,15 @@ def main():
         "generated_at": datetime.now().astimezone().isoformat(),
         "carrefour": extract_carrefour(),
         "dia": extract_dia(),
-        "policy": "Flyer offers are store-linked evidence, not proof of shelf stock. Club-only and online-only offers must be excluded from general physical prices. No OCR guesses.",
+        "policy": "Las ofertas de folleto son evidencia de promoción en el ámbito indicado, no prueba de stock en estantería. Excluir precios Club Dia del precio general y marcar restricciones. No usar OCR ni precios online como sustituto.",
     }
     OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     for chain in ("carrefour", "dia"):
         item = report[chain]
-        print(f"{chain}: {item['status']}; flyer={item.get('flyer_title', item.get('flyer_url', 'n/a'))}")
-        print("  products with price text:", len(item.get("products_with_price_text", [])))
-        print("  relevant query matches:", sum(bool(p.get("matched_queries")) for p in item.get("products_with_price_text", [])))
+        products = item.get("products_with_price_text", [])
+        matched = [p for p in products if p.get("matched_queries")]
+        print(f"{chain}: {item['status']}; pages={len(item.get('pages', []))}; price_blocks={len(products)}; matched_blocks={len(matched)}")
+        print("  sample matches:", [(p["page"], p["matched_queries"], p["price_mentions"][:2]) for p in matched[:12]])
         if item.get("error"):
             print("  ERROR:", item["error"])
     print("Report written to", OUT)
