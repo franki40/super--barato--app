@@ -91,3 +91,43 @@ Estas webs secundarias sirven para descubrir folletos y referencias, pero no son
 ### Conclusión Alfafar
 
 La ficha oficial confirma que Alfafar tiene un enlace de folletos propio (identificador `0001`), distinto del que se observó en Campanar (`0012`). Es un indicio útil para investigar la asociación tienda-folleto, pero el contenido oficial sigue sin estar disponible en el HTML accesible y no se ha validado precio local de caja. Carrefour Alfafar todavía no puede entrar como fuente de precio físico en SuperBarato.
+
+
+## Muestreo de tiendas Carrefour en distintas provincias (21/12/2026)
+
+Se ha ampliado la comprobación a más de 30 fichas de tiendas repartidas por Valencia, Madrid, Sevilla, Alicante, Barcelona/Girona, Zaragoza, A Coruña, Valladolid, Málaga, Murcia, Almería, Granada, Tarragona, Navarra, Asturias, La Rioja y Santa Cruz de Tenerife. Se han contrastado fichas oficiales cuando aparecían en el buscador y referencias secundarias que publican el enlace de folleto de cada tienda.
+
+### Patrón observado
+
+El enlace de folleto tiene la misma estructura en todos los formatos:
+`https://www.carrefour.es/{CODIGO_TIENDA}/folletos.e`
+
+Muestras de códigos encontrados:
+- Valencia: Alfafar `0001`, Campanar `0012`, El Saler `0039`, Gandía `0034`, Massalfassar `0166`, Paterna `0068`, Alzira `0088`.
+- Madrid: Madrid Sur `0203`, Getafe `0049`, Los Ángeles `0092`, Montequinto no aplica (Sevilla) `0054`, Express Alameda `4691`, Market Vallecas `6005`.
+- Sevilla: San Pablo `0002`, Macarena `0023`, Express Julio César `8456`, Express Alemanes `8374`.
+- Otras provincias: Málaga Rosaleda `0033`, Murcia Zaraiche `0074`, A Coruña Alfonso Molina `0011`, Los Rosales `0110`, Valladolid 2 aparece como ficha oficial; Valladolid Vallsur `0235`, Zaragoza Actur ficha oficial, Almería `0079`, Granada `0018`, Tarragona `0060`, Pamplona `0208`, Gijón `0045`, Girona `0149`, Lleida `0076`, Logroño `0230`, Tenerife `0032`.
+
+Los códigos no parecen ser códigos postales: son identificadores internos de centro, con longitud de cuatro cifras y ceros iniciales; en las fichas de Express/Market también aparecen códigos de cuatro cifras. No debe inferirse el código a partir del CP ni generarse secuencialmente.
+
+### Prueba directa de cuatro destinos oficiales
+
+Se abrieron:
+- `https://www.carrefour.es/0001/folletos.e` (Alfafar)
+- `https://www.carrefour.es/0203/folletos.e` (Madrid Sur)
+- `https://www.carrefour.es/0002/folletos.e` (Sevilla San Pablo)
+- `https://www.carrefour.es/0234/folletos.e` (Terrassa)
+
+En los destinos accesibles, la respuesta legible muestra la misma carcasa de aplicación y el mensaje de que necesita JavaScript. No entrega las páginas del folleto, PDF ni datos de producto. La cuarta ruta no fue accesible en la herramienta de consulta. Por tanto, cambiar el código de tienda en la URL no resuelve por sí solo la extracción.
+
+### Hallazgo útil: folleto nacional vs. precio de tienda
+
+RadarSuper publica el mismo folleto 3x2 (96 páginas, 11–28 diciembre de 2026) para tiendas de Madrid y Almería/Granada/Lleida, e indica que Carrefour publica una edición nacional. Su página general explica que los folletos que ha recopilado no distinguen ediciones provinciales y que las restricciones locales deben figurar en el propio folleto.
+
+Esto aporta una pista de alcance: algunas campañas de folleto son nacionales y se pueden reutilizar para identificar productos/ofertas, pero no resuelve el precio de caja local. RadarSuper también declara que los precios de producto que lee proceden de la tienda online, que pueden diferir del folleto y que en caja manda el precio anunciado para esa tienda. Por eso sus importes de catálogo no se usan como precios físicos confirmados.
+
+### Conclusión de esta ronda
+
+La clave parcial encontrada es el identificador interno de tienda en la ruta `/{CODIGO_TIENDA}/folletos.e`. Permite relacionar la ficha de cada centro con su sección de folletos, pero el contenido lo carga una aplicación JavaScript no expuesta en la respuesta HTML que podemos consultar. El folleto 3x2 parece nacional en la muestra revisada; las condiciones impresas en cada oferta determinan si se aplica a todos los formatos/tiendas.
+
+No se ha encontrado todavía un endpoint oficial público, PDF oficial descargable desde esa ruta, ni una relación fiable entre el folleto y el precio de caja de un hipermercado concreto. Carrefour no se añade aún a `SEARCHERS`.
