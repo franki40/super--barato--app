@@ -25,7 +25,10 @@ jobs:
       - name: Ejecutar diagnóstico (ficha de producto)
         run: python backend/scripts/carrefour_browser_diagnostic.py
 
-      - name: Ejecutar diagnóstico (buscador + memoria)
+      - name: Esperar para no repetir peticiones demasiado seguidas
+        run: sleep 180
+
+      - name: Ejecutar diagnóstico (buscador + memoria, sin bloquear recursos)
         run: python backend/scripts/carrefour_browser_search_diagnostic.py
 
       - name: Subir capturas de pantalla

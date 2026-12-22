@@ -12,17 +12,23 @@ acceso de red a dominios externos).
 """
 from __future__ import annotations
 
+import os
 import re
 import threading
 import time
+from datetime import datetime, timezone
 
 import psutil
 from playwright.sync_api import sync_playwright
 
-QUERIES = ["leche entera", "huevos"]
+QUERIES = ["leche entera"]
 UNIT_PRICE_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*€\s*/\s*(l|kg|litro|kilo)", re.IGNORECASE)
 PRICE_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*€")
 
+# Prueba de control: ¿el 403 anterior fue por bloquear CSS/imágenes/fuentes,
+# o por repetir peticiones seguidas desde la misma IP? Aquí NO bloqueamos
+# nada (igual que el primer diagnóstico, que sí funcionó) para aislar la causa.
+BLOQUEAR_RECURSOS = os.environ.get("CARREFOUR_BLOQUEAR_RECURSOS", "0") == "1"
 BLOCKED_RESOURCE_TYPES = {"image", "stylesheet", "font", "media"}
 
 _peak_rss_mb = 0.0
@@ -190,7 +196,10 @@ def main() -> None:
             locale="es-ES",
             viewport={"width": 1280, "height": 900},
         )
-        context.route("**/*", _block_unneeded_resources)
+        if BLOQUEAR_RECURSOS:
+            context.route("**/*", _block_unneeded_resources)
+        print(f"BLOQUEAR_RECURSOS={BLOQUEAR_RECURSOS}")
+        print(f"HORA_INICIO_UTC={datetime.now(timezone.utc).isoformat()}")
         page = context.new_page()
 
         response = page.goto("https://www.carrefour.es/", wait_until="domcontentloaded", timeout=30000)
