@@ -101,8 +101,36 @@ def _buscar(page, query: str) -> None:
     if input_locator is None:
         print("NO_SE_ENCONTRO_INPUT_DE_BUSQUEDA")
         return
-    input_locator.click()
-    input_locator.fill(query)
+
+    try:
+        outer_html = input_locator.evaluate("el => el.outerHTML")
+        print(f"INPUT_OUTER_HTML={outer_html[:300]!r}")
+    except Exception as exc:
+        print(f"NO_SE_PUDO_LEER_OUTER_HTML={exc}")
+
+    try:
+        input_locator.click(timeout=5000)
+    except Exception as exc:
+        print(f"CLICK_NORMAL_FALLO={exc}")
+        try:
+            input_locator.click(timeout=5000, force=True)
+            print("CLICK_FORZADO_OK")
+        except Exception as exc2:
+            print(f"CLICK_FORZADO_TAMBIEN_FALLO={exc2}")
+            page.screenshot(path=f"carrefour-busqueda-error-{query.replace(' ', '_')}.png", full_page=True)
+            return
+
+    try:
+        input_locator.fill(query, timeout=5000)
+    except Exception as exc:
+        print(f"FILL_FALLO={exc}, probando type() caracter a caracter")
+        try:
+            input_locator.type(query, delay=50, timeout=10000)
+        except Exception as exc2:
+            print(f"TYPE_TAMBIEN_FALLO={exc2}")
+            page.screenshot(path=f"carrefour-busqueda-error-{query.replace(' ', '_')}.png", full_page=True)
+            return
+
     input_locator.press("Enter")
     try:
         page.wait_for_load_state("networkidle", timeout=15000)
@@ -171,7 +199,10 @@ def main() -> None:
         _try_accept_cookies(page)
 
         for query in QUERIES:
-            _buscar(page, query)
+            try:
+                _buscar(page, query)
+            except Exception as exc:
+                print(f"BUSQUEDA_{query!r}_FALLO_INESPERADO={exc}")
 
         browser.close()
 

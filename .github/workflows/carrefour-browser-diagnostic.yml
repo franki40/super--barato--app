@@ -28,10 +28,12 @@ jobs:
       - name: Ejecutar diagnóstico (buscador + memoria)
         run: python backend/scripts/carrefour_browser_search_diagnostic.py
 
-      - name: Subir captura de pantalla
+      - name: Subir capturas de pantalla
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: carrefour-producto-screenshot
-          path: carrefour-producto.png
+          name: carrefour-screenshots
+          path: |
+            carrefour-producto.png
+            carrefour-busqueda-error-*.png
           if-no-files-found: ignore
