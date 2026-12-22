@@ -17,13 +17,16 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Instalar Playwright y Chromium
+      - name: Instalar Playwright, Chromium y psutil
         run: |
-          pip install playwright
+          pip install playwright psutil
           playwright install --with-deps chromium
 
-      - name: Ejecutar diagnóstico
+      - name: Ejecutar diagnóstico (ficha de producto)
         run: python backend/scripts/carrefour_browser_diagnostic.py
+
+      - name: Ejecutar diagnóstico (buscador + memoria)
+        run: python backend/scripts/carrefour_browser_search_diagnostic.py
 
       - name: Subir captura de pantalla
         if: always()
