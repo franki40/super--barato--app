@@ -1,0 +1,36 @@
+name: Experimento OCR folletos EROSKI Valencia
+
+on:
+  push:
+    branches:
+      - "experiment/flyers-valencia-ocr"
+  workflow_dispatch:
+
+jobs:
+  eroski-flyer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar OCR y dependencias
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-spa
+          python -m pip install --upgrade pip
+          python -m pip install requests Pillow pytesseract
+      - name: Descargar y leer folleto público EROSKI/city
+        timeout-minutes: 10
+        run: python experiments/eroski_flyer_ocr_46002.py
+      - name: Guardar informe
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eroski-flyer-ocr-46002-report
+          path: eroski-flyer-ocr-46002.json
+          if-no-files-found: warn
+          retention-days: 7
