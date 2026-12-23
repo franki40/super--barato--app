@@ -123,7 +123,7 @@ def main():
                         "ocr_preview": tile_text[:1100],
                     })
             text = "\n".join(tile_texts)
-            clean_lines = [re.sub(r"\\s+", " ", x).strip() for x in text.splitlines() if x.strip()]
+            clean_lines = [re.sub(r"\s+", " ", x).strip() for x in text.splitlines() if x.strip()]
             dates = ["/".join(m.groups()) for m in DATE_RE.finditer(text)]
             report["validity_dates_found"].extend(dates)
             page_record = {
