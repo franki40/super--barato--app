@@ -49,13 +49,13 @@ def extract_structured_offers(report: dict) -> list[dict]:
             continue
         pages_read += 1
         soup = BeautifulSoup(response.text, "html.parser")
-        text = soup.get_text("\\n", strip=True)
+        text = soup.get_text("\n", strip=True)
 
         # Extrae por separado los nombres visibles de los productos de esa página.
         # No se presupone que el orden coincida con los bloques de precios.
         page_products = []
         for heading in soup.find_all(["h2", "h3", "h4"]):
-            heading_text = re.sub(r"\\s+", " ", heading.get_text(" ", strip=True))
+            heading_text = re.sub(r"\s+", " ", heading.get_text(" ", strip=True))
             if "productos en esta página" not in norm(heading_text):
                 continue
             container = heading.parent
@@ -64,7 +64,7 @@ def extract_structured_offers(report: dict) -> list[dict]:
                 product_list = container.parent.find("ul")
             if product_list:
                 page_products = [
-                    re.sub(r"\\s+", " ", item.get_text(" ", strip=True))
+                    re.sub(r"\s+", " ", item.get_text(" ", strip=True))
                     for item in product_list.find_all("li")
                     if item.get_text(" ", strip=True)
                 ]
@@ -79,7 +79,7 @@ def extract_structured_offers(report: dict) -> list[dict]:
             if stop in section:
                 section = section.split(stop, 1)[0]
         page_offers = []
-        for line in (re.sub(r"\\s+", " ", x).strip() for x in section.splitlines() if x.strip()):
+        for line in (re.sub(r"\s+", " ", x).strip() for x in section.splitlines() if x.strip()):
             prices = [m.group(1).replace(",", ".") for m in PRICE_RE.finditer(line)]
             if prices and len(line) > 12:
                 page_offers.append({
