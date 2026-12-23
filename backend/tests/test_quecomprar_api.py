@@ -21,6 +21,13 @@ class FakeResponse:
                     "availability": "verified_nearby",
                 },
                 {
+                    "name": "Leche entera oferta futura", "store": "Dia",
+                    "price_eur": 0.8, "unit_price_eur": 0.8,
+                    "unit_price_per": "l", "size": "1 l",
+                    "valid_from": "2026-12-24", "valid_until": "2026-12-29",
+                    "url": "https://quecomprar.org/oferta/future",
+                },
+                {
                     "name": "Leche corporal", "store": "Carrefour",
                     "price_eur": 1.2, "unit_price_eur": 1.2,
                     "unit_price_per": "l", "size": "1 l",
@@ -61,6 +68,10 @@ def test_fetch_maps_current_flyer_offers_and_keeps_attribution():
     assert offer["price_per_unit"] == 0.95
     assert offer["price_per_unit_unit"] == "l"
     assert offer["store_specific_stock_verified"] is False
+    assert offer["nearby_store_verified"] is True
+    assert offer["distance_km"] is None
+    assert offer["review_required"] is False
+    assert offer["availability_note"].startswith("La tienda cercana")
     assert offer["attribution_url"] == "https://quecomprar.org/oferta/123"
     assert result["attribution"]["required"] is True
     assert session.kwargs["params"]["city"] == "Valencia"
