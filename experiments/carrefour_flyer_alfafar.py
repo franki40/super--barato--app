@@ -29,8 +29,8 @@ PRODUCT_HINT = re.compile(
     r"platano|banana|manzana|yogur|queso|atun|agua|azucar|aceituna|"
     r"cerveza|vino|sidra|tosta|tagliatelle|salami|jamon|cava|fanta|"
     r"chocolate|patata|pescado|salmon|gambon|langostino|lubina|"
-    r"rape|corvina|rodaballo|cochinillo|cordero|pavita|piña|aguacate|"
-    r"melón|naranja|kiwi|manzana|turron|gamba|marisco|pulpo|"
+    r"rape|corvina|rodaballo|cochinillo|cordero|pavita|pina|aguacate|"
+    r"melon|naranja|kiwi|manzana|turron|gamba|marisco|pulpo|"
     r"\d+\s?(?:g|kg|ml|cl|l|ud|uds|unidades?)\b)",
     re.I,
 )
