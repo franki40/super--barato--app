@@ -1,0 +1,104 @@
+from app.buscador_supermercados import service
+
+
+class DummyScraper:
+    code = "dummy"
+    display_name = "Dummy"
+
+    def __init__(self):
+        pass
+
+    def search(self, query):
+        return []
+
+    def close(self):
+        pass
+
+
+def _carrefour_offer(**overrides):
+    offer = {
+        "supermarket_code": "carrefour",
+        "supermarket": "Carrefour",
+        "external_id": "offer-1",
+        "name": "LA MASÍA Aceite de oliva Clásico 0,4°",
+        "brand": "LA MASÍA",
+        "unit_size": "5 l",
+        "price": 17.45,
+        "price_per_unit": 3.49,
+        "price_per_unit_unit": "l",
+        "url": "https://quecomprar.org/oferta/offer-1",
+        "image_url": None,
+        "nearest_store_latitude": 39.418947,
+        "nearest_store_longitude": -0.379131,
+        "nearby_store_verified": True,
+        "review_required": False,
+        "valid_until": "2026-12-28",
+        "conditions": None,
+        "requires_loyalty_card": False,
+        "attribution_url": "https://quecomprar.org/oferta/offer-1",
+    }
+    offer.update(overrides)
+    return offer
+
+
+def test_carrefour_alfafar_coordinates_are_accepted():
+    assert service._is_carrefour_alfafar(_carrefour_offer())
+
+
+def test_other_carrefour_store_is_rejected():
+    assert not service._is_carrefour_alfafar(_carrefour_offer(
+        nearest_store_latitude=39.472982,
+        nearest_store_longitude=-0.411716,
+    ))
+
+
+def test_brand_prefix_is_removed_before_product_relevance_check():
+    assert service._is_relevant_flyer("aceite de oliva", _carrefour_offer())
+    assert not service._is_relevant_flyer(
+        "aceite de oliva",
+        _carrefour_offer(
+            name="HELIOS Tomate frito con aceite de oliva virgen extra 560 g",
+            brand="HELIOS",
+        ),
+    )
+
+
+def test_carrefour_unit_is_verified_for_litres():
+    assert service._unit_is_verified("carrefour", "5 l", "L")
+    assert not service._unit_is_verified("carrefour", "500 g", "L")
+
+
+def test_search_can_select_carrefour_alfafar_without_touching_other_scrapers(monkeypatch):
+    monkeypatch.setattr(service, "SEARCHERS", (DummyScraper,))
+    monkeypatch.setattr(
+        service,
+        "fetch_flyer_offers",
+        lambda *args, **kwargs: {"offers": [_carrefour_offer()]},
+    )
+
+    result = service.search_supermarkets("aceite de oliva", postal_code="46910")
+
+    assert result["cheapest"]["supermarket"] == "Carrefour Alfafar"
+    assert result["cheapest"]["price_per_unit"] == 3.49
+    assert result["cheapest"]["price_per_unit_unit"] == "L"
+    assert result["cheapest"]["store_address"].startswith("Avenida de la Albufera")
+    assert result["cheapest"]["store_specific_stock_verified"] is False
+    assert result["cheapest"]["attribution_url"].startswith("https://quecomprar.org/")
+
+
+def test_search_rejects_carrefour_offer_if_nearest_store_is_not_alfafar(monkeypatch):
+    monkeypatch.setattr(service, "SEARCHERS", (DummyScraper,))
+    monkeypatch.setattr(
+        service,
+        "fetch_flyer_offers",
+        lambda *args, **kwargs: {
+            "offers": [_carrefour_offer(
+                nearest_store_latitude=39.472982,
+                nearest_store_longitude=-0.411716,
+            )]
+        },
+    )
+
+    result = service.search_supermarkets("aceite de oliva", postal_code="46910")
+
+    assert result["cheapest"] is None
