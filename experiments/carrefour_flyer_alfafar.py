@@ -245,7 +245,7 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> None:
             continue
         nearest = min(promo_lines, key=lambda line: abs(int(line["top"]) - int(name_line["top"])))
         distance = abs(int(nearest["top"]) - int(name_line["top"]))
-        if distance > 260:
+        if distance > 180:
             continue
         promo_text = " ".join(
             str(line["text"]) for line in ocr_lines
