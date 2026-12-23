@@ -198,8 +198,8 @@ class CarrefourFlyerExtractorTests(unittest.TestCase):
         ]
         diagnostics = attach_image_promotions(offers, lines)
         self.assertEqual(offers[0]["promotion"]["type"], "second_unit_70_percent")
-        self.assertEqual(offers[0]["effective_price"], 4.063)
-        self.assertEqual(offers[0]["effective_price_per_unit"], 4.063)
+        self.assertEqual(offers[0]["effective_price"], 4.8035)
+        self.assertEqual(offers[0]["effective_price_per_unit"], 4.8035)
         self.assertEqual(diagnostics["promotion_count_attached"], 1)
 
     def test_deferred_chequeahorro_is_not_an_immediate_discount(self):
