@@ -200,7 +200,7 @@ def test_multipack_unit_price_is_not_double_corrected_when_api_already_uses_pack
     offer = _offer_with_conditions(
         None, price=1.99, unit_price=4.52,
         name="Danone Yogur griego Proteína 110 g Pack 4 unidades",
-        size="110 g",
+        size="110 g", unit="kg",
     )
     assert offer["price_per_unit"] == 4.52
     assert offer["review_required"] is False
