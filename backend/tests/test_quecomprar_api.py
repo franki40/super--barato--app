@@ -84,7 +84,7 @@ def test_rejects_unselected_chain_and_expired_flyer():
     assert all(offer["supermarket"] == "Dia" for offer in result["offers"])
 
 
-def test_offer_with_promotion_conditions_requires_review():
+def test_simple_three_for_two_promotion_is_calculated_without_manual_review():
     class ConditionalResponse(FakeResponse):
         def json(self):
             payload = super().json()
@@ -100,7 +100,8 @@ def test_offer_with_promotion_conditions_requires_review():
         "leche entera", city="Valencia", session=ConditionalSession(),
         as_of=date(2026, 12, 23),
     )
-    assert result["offers"][0]["review_required"] is True
+    assert result["offers"][0]["review_required"] is False
+    assert round(result["offers"][0]["price_per_unit"], 2) == 0.63
 
 
 def _offer_with_conditions(conditions, price=4.99, unit_price=4.99):
@@ -172,7 +173,7 @@ def test_points_only_do_not_reduce_price_or_require_review():
     assert offer["review_required"] is False
 
 
-def test_three_for_two_can_keep_matching_regular_unit_price_statement():
+def test_two_for_one_can_keep_matching_regular_unit_price_statement():
     offer = _offer_with_conditions(
         "2x1, Comprando 2, acumula 5,15€, El kg sale a 10,30€",
         price=5.15, unit_price=10.30,
