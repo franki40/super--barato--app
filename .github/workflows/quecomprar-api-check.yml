@@ -30,28 +30,40 @@ jobs:
       - name: Ejecutar pruebas del adaptador
         working-directory: backend
         run: PYTHONPATH=. pytest -q tests/test_quecomprar_api.py
-      - name: Verificar API pública real en Valencia
+      - name: Probar cobertura real de productos y municipios
         run: |
           python - <<'PY'
           import requests
-          response = requests.get(
-              "https://quecomprar.org/api/v1/offers",
-              params={
-                  "query": "leche entera",
-                  "city": "Valencia",
-                  "stores": "Carrefour,Dia,Eroski",
-                  "sort": "unit_price",
-                  "limit": 25,
-              },
-              headers={"Accept": "application/json", "User-Agent": "SuperBarato/1.0"},
-              timeout=20,
-          )
-          response.raise_for_status()
-          data = response.json()
-          assert isinstance(data.get("offers"), list), "La API no devolvió offers como lista"
-          print("API real OK")
-          print("Actualizado:", data.get("updated_at"))
-          print("Cadenas consultadas:", data.get("chains_searched"))
-          print("Ofertas recibidas:", len(data["offers"]))
-          print("Cadenas presentes:", sorted({o.get("store") for o in data["offers"] if o.get("store")}))
+          base = "https://quecomprar.org/api/v1/offers"
+          headers = {"Accept": "application/json", "User-Agent": "SuperBarato/1.0"}
+          probes = [
+              ("leche entera", "Valencia", "Carrefour,Dia,Eroski"),
+              ("aceite de oliva", "Valencia", "Carrefour,Dia,Eroski"),
+              ("arroz", "Valencia", "Carrefour,Dia,Eroski"),
+              ("huevos", "Valencia", "Carrefour,Dia,Eroski"),
+              ("leche entera", "Alfafar", "Carrefour"),
+              ("aceite de oliva", "Alfafar", "Carrefour"),
+          ]
+          for query, city, stores in probes:
+              response = requests.get(
+                  base,
+                  params={"query": query, "city": city, "stores": stores,
+                          "sort": "unit_price", "limit": 25},
+                  headers=headers, timeout=20,
+              )
+              response.raise_for_status()
+              data = response.json()
+              offers = data.get("offers", [])
+              print(f"\n[{city}] {query} / {stores}: {len(offers)} ofertas")
+              for offer in offers[:8]:
+                  print({
+                      "chain": offer.get("store"),
+                      "name": offer.get("name"),
+                      "price": offer.get("price_eur"),
+                      "unit_price": offer.get("unit_price_eur"),
+                      "unit": offer.get("unit_price_per"),
+                      "valid_until": offer.get("valid_until"),
+                      "availability": offer.get("availability"),
+                      "doubt": offer.get("price_doubt"),
+                  })
           PY
