@@ -75,6 +75,24 @@ jobs:
                   "store_name": offer.get("store_name"),
                   "flyer_page": offer.get("flyer_page"),
                   })
+          # Comprueba qué ediciones de folleto reconoce el proveedor para cada cadena.
+          flyers_url = "https://quecomprar.org/api/v1/flyers"
+          for chain in ("Carrefour", "Dia", "DIA", "Eroski"):
+              response = requests.get(
+                  flyers_url, params={"city": "Valencia", "store": chain, "limit": 10},
+                  headers=headers, timeout=20,
+              )
+              response.raise_for_status()
+              data = response.json()
+              print(f"\n[FOLLETOS] {chain}: {data.get('total_flyers')} ediciones")
+              for flyer in data.get("flyers", [])[:3]:
+                  print({
+                      "store": flyer.get("store"),
+                      "valid_from": flyer.get("valid_from"),
+                      "valid_until": flyer.get("valid_until"),
+                      "offers": flyer.get("offers"),
+                      "nearest_store": flyer.get("nearest_store"),
+                  })
           # Comprueba la tienda exacta usando coordenadas geocodificadas de su dirección.
           for label, address, chain in [
               ("DIA 1671", "Av. de l'Oest 19, Valencia, Spain", "Dia"),
