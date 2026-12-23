@@ -32,6 +32,71 @@ def _matches_query(query: str, raw: dict[str, Any]) -> bool:
     return all(term in searchable for term in terms)
 
 
+
+def _parse_euro_amount(value: str) -> float | None:
+    cleaned = value.strip().replace(".", "").replace(",", ".") if "," in value else value.strip()
+    try:
+        amount = float(cleaned)
+    except (TypeError, ValueError):
+        return None
+    return amount if amount > 0 else None
+
+
+def _promotion_factor(conditions: str | None) -> tuple[float, bool, str | None]:
+    """Devuelve factor de precio inmediato; no descuenta puntos ni cheques futuros."""
+    if not conditions:
+        return 1.0, False, None
+    text = _normalise_text(conditions)
+    text = re.sub(r"[^,;]*\\b(?:chequeahorro|cheque ahorro|puntos? extra|acumula|proximo cheque|cashback|saldo futuro)[^,;]*", " ", text)
+    rules: list[tuple[float, str]] = []
+    if re.search(r"\\b3\\s*x\\s*2\\b|\\b3\\s*por\\s*2\\b", text):
+        rules.append((2 / 3, "3x2"))
+    if re.search(r"\\b2\\s*x\\s*1\\b|\\b2\\s*por\\s*1\\b", text):
+        rules.append((1 / 2, "2x1"))
+    second = re.search(r"(?:2\\s*(?:ª|a|da)?\\s*unidad|segunda unidad)\\s*[-–:]?\\s*(\\d{1,2})\\s*%", text)
+    if second:
+        discount = int(second.group(1))
+        if discount > 100:
+            return 1.0, True, None
+        rules.append(((2 - discount / 100) / 2, f"segunda unidad -{discount}%"))
+    if len(rules) > 1:
+        return 1.0, True, None
+    if rules:
+        remainder = text
+        for pattern in (
+            r"\\b3\\s*x\\s*2\\b", r"\\b3\\s*por\\s*2\\b",
+            r"\\b2\\s*x\\s*1\\b", r"\\b2\\s*por\\s*1\\b",
+            r"(?:2\\s*(?:ª|a|da)?\\s*unidad|segunda unidad)\\s*[-–:]?\\s*\\d{1,2}\\s*%",
+            r"comprando\\s*\\d+\\s*(?:unidades?|packs?)?",
+            r"la unidad sale a\\s*[\\d,.]+\\s*€?",
+            r"descuento", r"combina", r"unidades?", r"pack",
+        ):
+            remainder = re.sub(pattern, " ", remainder)
+        if re.sub(r"[\\s,;.€-]", "", remainder):
+            return 1.0, True, None
+        return rules[0][0], False, rules[0][1]
+    unit_statement = re.search(
+        r"(?:el\\s*)?(?:kg|kilo|litro|l)\\s+(?:sale\\s+a|sale\\s+por|a)\\s*([\\d.,]+)\\s*€?",
+        text,
+    )
+    if unit_statement:
+        return 1.0, False, f"precio unitario anunciado: {unit_statement.group(1)}"
+    if re.sub(r"[\\s,;.€-]", "", text):
+        return 1.0, True, None
+    return 1.0, False, None
+
+
+def _announced_unit_price(conditions: str | None) -> float | None:
+    if not conditions:
+        return None
+    text = _normalise_text(conditions)
+    match = re.search(
+        r"(?:el\\s*)?(?:kg|kilo|litro|l)\\s+(?:sale\\s+a|sale\\s+por|a)\\s*([\\d.,]+)\\s*€?",
+        text,
+    )
+    return _parse_euro_amount(match.group(1)) if match else None
+
+
 def fetch_flyer_offers(
     query: str,
     city: str = "Valencia",
@@ -87,6 +152,12 @@ def fetch_flyer_offers(
              if store.get("store") == chain),
             {},
         )
+        factor, promotion_review, promotion_type = _promotion_factor(raw.get("conditions"))
+        effective_unit_price = float(unit_price) * factor
+        effective_price = float(price) * factor
+        announced_unit_price = _announced_unit_price(raw.get("conditions"))
+        if announced_unit_price is not None and abs(announced_unit_price - effective_unit_price) > max(0.03, effective_unit_price * 0.02):
+            promotion_review = True
         offers.append({
             "supermarket_code": chain.lower(),
             "supermarket": chain,
@@ -95,8 +166,13 @@ def fetch_flyer_offers(
             "brand": raw.get("brand"),
             "category": raw.get("category"),
             "unit_size": raw.get("size"),
-            "price": float(price),
-            "price_per_unit": float(unit_price),
+            "price": effective_price,
+            "price_per_unit": effective_unit_price,
+            "regular_price": float(price),
+            "regular_price_per_unit": float(unit_price),
+            "promotion_factor": factor,
+            "promotion_type": promotion_type,
+            "announced_unit_price": announced_unit_price,
             "price_per_unit_unit": raw.get("unit_price_per"),
             "url": raw["url"],
             "image_url": raw.get("image_url"),
@@ -109,7 +185,7 @@ def fetch_flyer_offers(
             "nearest_store_name": nearest.get("name"),
             "nearest_store_address": nearest.get("address"),
             "nearby_store_verified": raw.get("availability") == "verified_nearby" and bool(nearest),
-            "review_required": bool(raw.get("price_doubt") or raw.get("conditions")),
+            "review_required": bool(raw.get("price_doubt") or promotion_review or raw.get("requires_loyalty_card")),
             "availability_note": "La tienda cercana está localizada; las existencias del producto no están verificadas.",
             "conditions": raw.get("conditions"),
             "requires_loyalty_card": raw.get("requires_loyalty_card", False),
