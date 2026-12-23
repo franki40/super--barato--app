@@ -13,7 +13,7 @@ from bs4 import BeautifulSoup
 
 POSTAL_CODE = "46001"
 DIA_STORE_URL = "https://www.dia.es/tiendas/buscador-folletos/valencia/valencia/46001/1671"
-DIA_PDF_URL = "https://www.dia.es/tiendas/download-resources/folleto-pdf/21501"
+DIA_PDF_URL = "https://www.dia.es/tiendas/download-resources/folleto-pdf/21537"
 CARREFOUR_STORE_URL = "https://milloo.me/es/tienda/carrefour/F0MstifV7o-carrefour-alfafar-avenida-de-la-albufera"
 OUT = Path("supermercados-folletos-46001.json")
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; SuperBaratoResearch/1.0)"}
@@ -461,11 +461,11 @@ def extract_dia():
         "chain": "DIA",
         "store": {"address": "Av. de l'Oest, 19, Valencia 46001",
                   "store_id": "1671", "postal_code": POSTAL_CODE, "source": DIA_STORE_URL},
-        "source_type": "folleto oficial asociado a la tienda",
+        "source_type": "folleto de cadena; asignación a tienda no verificada",
         "flyer_url": DIA_PDF_URL,
-        "validity": "2026-12-16/2026-12-22",
-        "status": "flyer_confirmed_prices_not_extracted",
-        "note": "La ficha oficial confirma el folleto y sus fechas, pero el PDF no se ha podido extraer de forma fiable. No se asignan precios del catálogo online al folleto físico.",
+        "validity": "2026-12-23/2026-12-29",
+        "status": "chain_flyer_store_assignment_unverified",
+        "note": "Hay referencias públicas al folleto general DIA del 23 al 29 de diciembre, pero la ficha oficial de la tienda 1671 aún muestra el folleto del 16 al 22 y el PDF 21537 no ha podido validarse. No se asignan ofertas a esta tienda ni se incorporan precios.",
         "offers": [],
     }
 
