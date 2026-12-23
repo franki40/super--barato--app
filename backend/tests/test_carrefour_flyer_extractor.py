@@ -25,7 +25,7 @@ class CarrefourFlyerExtractorTests(unittest.TestCase):
         html = """
         <html><body>
           <p>Productos y precios leídos automáticamente de la página 2 del folleto.</p>
-          <p>Co chinillo por medios o enteros El kg</p>
+          <p>Cochinillo por medios o enteros El kg</p>
           <p>9,89 €</p>
           <a>Ver ficha e histórico →</a>
         </body></html>
