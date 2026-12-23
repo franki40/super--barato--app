@@ -269,9 +269,14 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> None:
         if not promotion:
             continue
         offer["promotion"] = promotion
-        offer["effective_price_per_unit"] = round(
+        offer["effective_price"] = round(
             float(offer["price_eur"]) * promotion["effective_unit_factor"], 4
         )
+        if offer.get("price_per_unit") is not None and offer.get("price_per_unit_unit"):
+            offer["effective_price_per_unit"] = round(
+                float(offer["price_per_unit"]) * promotion["effective_unit_factor"], 4
+            )
+            offer["effective_price_per_unit_unit"] = offer["price_per_unit_unit"]
         offer["promotion_evidence"] = promo_text[:500]
         offer["promotion_source"] = "flyer_image_ocr"
         offer["promotion_review_required"] = True
