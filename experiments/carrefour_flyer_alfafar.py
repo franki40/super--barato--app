@@ -31,6 +31,16 @@ FLYER_TEMPLATE = f"https://radarsuper.com/folletos/carrefour/{FLYER_ID}?pagina={
 OUT = Path("carrefour-flyer-alfafar.json")
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; SuperBaratoResearch/1.0)"}
 PRICE_RE = re.compile(r"(?<!\d)(\d{1,3}[,.]\d{2})\s*€")
+GROCERY_HINT = re.compile(
+    r"\b(leche|huevo|aceite|arroz|pasta|cafe|pollo|pechuga|tomate|platano|banana|"
+    r"manzana|yogur|queso|atun|agua|azucar|aceituna|cerveza|vino|sidra|tosta|"
+    r"salami|jamon|cava|chocolate|patata|pescado|salmon|gambon|langostino|"
+    r"turron|gamba|marisco|pulpo|cordero|pavo|pavita|panettone|panecillo|"
+    r"pizza|barrita|krissia|mejillon|ensalada|fruta|verdura|"
+    r"lubina|rape|corvina|rodaballo|cochinillo|aguacate|melon|naranja|kiwi)\b",
+    re.I,
+)
+
 PRODUCT_HINT = re.compile(
     r"\b(leche|huevo|aceite|arroz|pasta|cafe|pollo|pechuga|tomate|"
     r"platano|banana|manzana|yogur|queso|atun|agua|azucar|aceituna|"
@@ -336,6 +346,7 @@ def main() -> None:
         "stock_verified": False,
         "pages_read": 0,
         "ocr_pages_processed": 0,
+        "ocr_pages_skipped_irrelevant": 0,
         "ocr_errors": [],
         "structured_offers": [],
         "policy": (
@@ -358,22 +369,29 @@ def main() -> None:
             response.raise_for_status()
             report["pages_read"] += 1
             page_offers = extract_page(response.text, page_no, url)
-            image_url = (
-                f"https://radarsuper.com/img/s/chain-leaflets/carrefour/7930/"
-                f"page-{page_no:03d}.jpg?quality=80&width=1200"
-            )
-            try:
-                image_response = session.get(image_url, timeout=18)
-                image_response.raise_for_status()
-                ocr_lines = ocr_image_lines(image_response.content)
-                attach_image_promotions(page_offers, ocr_lines)
-                report["ocr_pages_processed"] += 1
-            except Exception as ocr_exc:
-                report["ocr_errors"].append({
-                    "page": page_no,
-                    "error_type": type(ocr_exc).__name__,
-                    "error": str(ocr_exc)[:180],
-                })
+            grocery_offers = [
+                offer for offer in page_offers
+                if GROCERY_HINT.search(norm(offer.get("product_name_candidate", "")))
+            ]
+            if not grocery_offers:
+                report["ocr_pages_skipped_irrelevant"] += 1
+            else:
+                image_url = (
+                    f"https://radarsuper.com/img/s/chain-leaflets/carrefour/7930/"
+                    f"page-{page_no:03d}.jpg?quality=80&width=1200"
+                )
+                try:
+                    image_response = session.get(image_url, timeout=18)
+                    image_response.raise_for_status()
+                    ocr_lines = ocr_image_lines(image_response.content)
+                    attach_image_promotions(grocery_offers, ocr_lines)
+                    report["ocr_pages_processed"] += 1
+                except Exception as ocr_exc:
+                    report["ocr_errors"].append({
+                        "page": page_no,
+                        "error_type": type(ocr_exc).__name__,
+                        "error": str(ocr_exc)[:180],
+                    })
             report["structured_offers"].extend(page_offers)
             time.sleep(0.12)
         report["status"] = (
