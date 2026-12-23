@@ -461,11 +461,11 @@ def extract_dia():
         "chain": "DIA",
         "store": {"address": "Av. de l'Oest, 19, Valencia 46001",
                   "store_id": "1671", "postal_code": POSTAL_CODE, "source": DIA_STORE_URL},
-        "source_type": "folleto oficial asociado a la tienda",
+        "source_type": "folleto de cadena; asignación a tienda no verificada",
         "flyer_url": DIA_PDF_URL,
         "validity": "2026-12-23/2026-12-29",
-        "status": "current_flyer_link_confirmed_prices_not_extracted",
-        "note": "La ficha oficial de la tienda 1671 enlaza el próximo folleto del 23 al 29 de diciembre (PDF 21537); el PDF aún debe extraerse y comprobarse. No se asignan precios del catálogo online al folleto físico.",
+        "status": "chain_flyer_store_assignment_unverified",
+        "note": "Hay referencias públicas al folleto general DIA del 23 al 29 de diciembre, pero la ficha oficial de la tienda 1671 aún muestra el folleto del 16 al 22 y el PDF 21537 no ha podido validarse. No se asignan ofertas a esta tienda ni se incorporan precios.",
         "offers": [],
     }
 
