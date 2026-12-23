@@ -1,0 +1,98 @@
+"""Adaptador de la API pública de folletos Qué Comprar.
+
+Solo lee ofertas vigentes de folletos; no intenta acceder a precios online ni
+simular disponibilidad en una sucursal concreta.
+"""
+from __future__ import annotations
+
+from datetime import date
+from typing import Any
+
+import requests
+
+API_URL = "https://quecomprar.org/api/v1/offers"
+SUPPORTED_CHAINS = {"Carrefour", "Dia", "Eroski", "Lidl", "Consum"}
+TIMEOUT_SECONDS = 12
+
+
+def fetch_flyer_offers(
+    query: str,
+    city: str = "Valencia",
+    chains: tuple[str, ...] | None = None,
+    session: Any = requests,
+) -> dict[str, Any]:
+    """Consulta ofertas de folleto vigentes y conserva fuente/atribución."""
+    selected = tuple(chain for chain in (chains or tuple(SUPPORTED_CHAINS))
+                     if chain in SUPPORTED_CHAINS)
+    if not selected:
+        return {"offers": [], "source": "Qué Comprar", "error": "No hay cadenas admitidas."}
+
+    response = session.get(
+        API_URL,
+        params={
+            "query": query,
+            "city": city,
+            "stores": ",".join(selected),
+            "sort": "unit_price",
+            "limit": 25,
+        },
+        timeout=TIMEOUT_SECONDS,
+        headers={"Accept": "application/json", "User-Agent": "SuperBarato/1.0"},
+    )
+    response.raise_for_status()
+    payload = response.json()
+    today = date.today().isoformat()
+    offers = []
+
+    for raw in payload.get("offers", []):
+        chain = raw.get("store")
+        price = raw.get("price_eur")
+        unit_price = raw.get("unit_price_eur")
+        valid_until = raw.get("valid_until")
+        if chain not in selected or not raw.get("name") or not raw.get("url"):
+            continue
+        if not isinstance(price, (int, float)) or price <= 0:
+            continue
+        if not isinstance(unit_price, (int, float)) or unit_price <= 0:
+            continue
+        if valid_until and valid_until < today:
+            continue
+        # No confundir la tienda más cercana con la sucursal solicitada:
+        # la API solo garantiza que hay una tienda de la cadena en la zona.
+        nearest = next(
+            (store for store in payload.get("nearest_stores", [])
+             if store.get("store") == chain),
+            {},
+        )
+        offers.append({
+            "supermarket_code": chain.lower(),
+            "supermarket": chain,
+            "external_id": f"quecomprar:{chain}:{raw.get('flyer_page')}:{raw.get('name')}",
+            "name": raw["name"],
+            "brand": raw.get("brand"),
+            "unit_size": raw.get("size"),
+            "price": float(price),
+            "price_per_unit": float(unit_price),
+            "price_per_unit_unit": raw.get("unit_price_per"),
+            "url": raw["url"],
+            "image_url": raw.get("image_url"),
+            "valid_from": raw.get("valid_from"),
+            "valid_until": valid_until,
+            "conditions": raw.get("conditions"),
+            "requires_loyalty_card": raw.get("requires_loyalty_card", False),
+            "price_doubt": raw.get("price_doubt"),
+            "availability": raw.get("availability"),
+            "nearest_store": nearest or None,
+            "store_specific_stock_verified": False,
+            "source": "Qué Comprar",
+            "attribution_url": raw["url"],
+            "official_flyer_url": raw.get("official_flyer_url"),
+        })
+
+    return {
+        "offers": offers,
+        "source": payload.get("source", "Qué Comprar"),
+        "updated_at": payload.get("updated_at"),
+        "attribution": payload.get("attribution"),
+        "total": payload.get("total", len(offers)),
+    }
