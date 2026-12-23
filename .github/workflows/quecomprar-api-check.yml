@@ -99,37 +99,19 @@ jobs:
                       "offers": flyer.get("offers"),
                       "nearest_store": flyer.get("nearest_store"),
                   })
-          # Comprueba la tienda exacta usando coordenadas geocodificadas de su dirección.
-          for label, address, chain in [
-              ("DIA 1671", "Av. de l'Oest 19, Valencia, Spain", "Dia"),
-              ("EROSKI Marques Dos Aguas", "Carrer del Marques de Dos Aigues 3, Valencia, Spain", "Eroski"),
-          ]:
-              geo = requests.get(
-                  "https://nominatim.openstreetmap.org/search",
-                  params={"q": address, "format": "jsonv2", "limit": 1},
-                  headers={"User-Agent": "SuperBarato/1.0 contact: project"},
-                  timeout=20,
-              )
-              geo.raise_for_status()
-              places = geo.json()
-              if not places:
-                  print(f"\n[{label}] Geocodificación sin resultado")
-                  continue
-              lat, lon = places[0]["lat"], places[0]["lon"]
-              response = requests.get(
-                  base,
-                  params={"query": "aceite de oliva", "latitude": lat,
-                          "longitude": lon, "radius_km": 5, "stores": chain,
-                          "sort": "unit_price", "limit": 25},
-                  headers=headers, timeout=20,
-              )
-              response.raise_for_status()
-              data = response.json()
-              print(f"\n[{label}] coords={lat},{lon}")
-              print("Tiendas cercanas:", data.get("nearest_stores"))
-              print("Ofertas:", [
-                  (o.get("store"), o.get("name"), o.get("price_eur"),
-                   o.get("unit_price_eur"), o.get("valid_until"))
-                  for o in data.get("offers", [])[:5]
-              ])
+          # DIA 1671: coordenadas verificadas de Av. de l'Oest, 19, Valencia.
+          response = requests.get(
+              base,
+              params={"query": "queso", "latitude": 39.47261, "longitude": -0.37936,
+                      "radius_km": 3, "stores": "Dia", "sort": "unit_price", "limit": 25},
+              headers=headers, timeout=20,
+          )
+          response.raise_for_status()
+          data = response.json()
+          print("\\n[DIA 1671] tiendas cercanas:", data.get("nearest_stores"))
+          print("[DIA 1671] ofertas:", [
+              (o.get("name"), o.get("price_eur"), o.get("unit_price_eur"),
+               o.get("unit_price_per"), o.get("valid_until"))
+              for o in data.get("offers", [])[:8]
+          ])
           PY
