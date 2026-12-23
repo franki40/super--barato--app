@@ -107,7 +107,7 @@ def fetch_flyer_offers(
             "nearest_store_latitude": nearest.get("latitude"),
             "nearest_store_longitude": nearest.get("longitude"),
             "nearby_store_verified": raw.get("availability") == "verified_nearby" and bool(nearest),
-            "review_required": bool(raw.get("price_doubt")),
+            "review_required": bool(raw.get("price_doubt") or raw.get("conditions")),
             "availability_note": "La tienda cercana está localizada; las existencias del producto no están verificadas.",
             "conditions": raw.get("conditions"),
             "requires_loyalty_card": raw.get("requires_loyalty_card", False),
