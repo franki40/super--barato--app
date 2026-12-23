@@ -60,6 +60,9 @@ def main():
         "source_type": "imágenes públicas del folleto EROSKI/city",
         "image_url_template": IMAGE_URL,
         "generated_at": datetime.now().astimezone().isoformat(),
+        "expected_validity": "2026-12-17/2026-12-31",
+        "official_store_flyer_valid_until": "2026-12-31",
+        "official_store_listing": "https://www.eroski.es/localizador-de-tiendas/supermercado/valencia/valencia/eroskicity-marques-dos-aguas/",
         "status": "not_started",
         "pages": [],
         "candidate_matches": [],
@@ -93,10 +96,14 @@ def main():
                 continue
             consecutive_missing = 0
             image = Image.open(BytesIO(response.content)).convert("RGB")
-            # Improve OCR readability without altering the source image stored in the report.
+            # Original images are 683px wide: upscale and test two Tesseract layouts.
             gray = ImageOps.grayscale(image)
-            gray = ImageEnhance.Contrast(gray).enhance(1.7)
-            text = pytesseract.image_to_string(gray, lang="spa+eng", config="--psm 6")
+            enlarged = gray.resize((gray.width * 2, gray.height * 2), Image.Resampling.LANCZOS)
+            enlarged = ImageEnhance.Contrast(enlarged).enhance(2.0)
+            enlarged = ImageEnhance.Sharpness(enlarged).enhance(1.4)
+            pass_block = pytesseract.image_to_string(enlarged, lang="spa+eng", config="--oem 1 --psm 6")
+            pass_sparse = pytesseract.image_to_string(enlarged, lang="spa+eng", config="--oem 1 --psm 11")
+            text = max((pass_block, pass_sparse), key=lambda value: len(value.strip()))
             clean_lines = [re.sub(r"\s+", " ", x).strip() for x in text.splitlines() if x.strip()]
             dates = ["/".join(m.groups()) for m in DATE_RE.finditer(text)]
             report["validity_dates_found"].extend(dates)
@@ -106,12 +113,14 @@ def main():
                 "image_bytes": len(response.content),
                 "image_size": list(image.size),
                 "ocr_text_length": len(text),
-                "ocr_preview": text[:1800],
+                "ocr_pass_block_length": len(pass_block),
+                "ocr_pass_sparse_length": len(pass_sparse),
+                "ocr_preview": text[:2600],
                 "dates": dates,
             }
             report["pages"].append(page_record)
             for i, line in enumerate(clean_lines):
-                around = " | ".join(clean_lines[max(0, i-1):min(len(clean_lines), i+3)])
+                around = " | ".join(clean_lines[max(0, i-2):min(len(clean_lines), i+3)])
                 around_norm = norm(around)
                 for query, terms in QUERIES.items():
                     if all(norm(term) in around_norm for term in terms):
@@ -119,7 +128,7 @@ def main():
                         report["candidate_matches"].append({
                             "query": query,
                             "page": page_no,
-                            "ocr_context": around[:500],
+                            "ocr_context": around[:700],
                             "price_tokens": prices,
                             "review_required": True,
                             "source_url": url,
