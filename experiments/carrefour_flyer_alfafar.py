@@ -213,53 +213,54 @@ def ocr_image_lines(image_bytes: bytes) -> list[dict]:
 
 
 def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> None:
-    """Asocia promociones por proximidad bidimensional estricta, nunca solo por altura."""
+    """Asocia cada distintivo a un único producto por proximidad bidimensional."""
     promo_lines = []
     for line in ocr_lines:
         text = norm(str(line.get("text", "")))
-        # Ignorar explicaciones generales del folleto y beneficios diferidos.
         if len(text) > 55 or re.search(r"chequeahorro|acumul|proximo cheque", text):
             continue
-        if re.search(
-            r"\b3\s*[x×]\s*2\b|\b2\s*[x×]\s*1\b|2ª\s*unidad|segunda\s*unidad",
-            text, re.I,
-        ):
+        if re.search(r"\b3\s*[x×]\s*2\b|\b2\s*[x×]\s*1\b|2ª\s*unidad|segunda\s*unidad", text, re.I):
             promo_lines.append(line)
     if not promo_lines:
         return
 
+    def distance(left: dict, right: dict) -> float:
+        dy = int(left["top"]) - int(right["top"])
+        dx = int(left["left"]) - int(right["left"])
+        return (dx * dx + dy * dy) ** 0.5
+
+    # Encontrar la línea OCR que mejor identifica cada producto.
+    identified = []
     for offer in offers:
         name_tokens = {
-            token for token in re.findall(
-                r"[a-z0-9]+", norm(offer["product_name_candidate"])
-            )
+            token for token in re.findall(r"[a-z0-9]+", norm(offer["product_name_candidate"]))
             if len(token) > 2 and token not in {"carrefour", "extra", "classic", "mercado"}
         }
-        if not name_tokens:
-            continue
-
-        matching_names = []
+        matches = []
         for line in ocr_lines:
             tokens = set(re.findall(r"[a-z0-9]+", norm(str(line.get("text", "")))))
             overlap = len(name_tokens & tokens)
-            if overlap:
-                matching_names.append((overlap / len(name_tokens), overlap, line))
-        if not matching_names:
+            if name_tokens and overlap:
+                matches.append((overlap / len(name_tokens), overlap, line))
+        if not matches:
             continue
-        matching_names.sort(key=lambda item: (item[0], item[1]), reverse=True)
-        name_score, _, name_line = matching_names[0]
-        if name_score < 0.25:
+        matches.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        score, _, name_line = matches[0]
+        if score >= 0.25:
+            identified.append((offer, name_line))
+
+    # Un distintivo solo puede pertenecer al producto cuya línea identificativa
+    # esté más cerca. Así se evita reutilizar el mismo 3x2 para dos tarjetas.
+    for offer, name_line in identified:
+        nearest = min(promo_lines, key=lambda line: distance(line, name_line))
+        own_distance = distance(nearest, name_line)
+        if own_distance > 150:
             continue
-
-        # La proximidad se mide en ambos ejes: evita asociar un distintivo
-        # de otra columna o un texto promocional general del pie de página.
-        def distance(line: dict) -> float:
-            dy = int(line["top"]) - int(name_line["top"])
-            dx = int(line["left"]) - int(name_line["left"])
-            return (dx * dx + dy * dy) ** 0.5
-
-        nearest = min(promo_lines, key=distance)
-        if distance(nearest) > 150:
+        competitors = [
+            distance(nearest, other_line)
+            for other_offer, other_line in identified if other_offer is not offer
+        ]
+        if competitors and min(competitors) <= own_distance:
             continue
 
         promo_text = " ".join(
@@ -268,7 +269,6 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> None:
             and abs(int(line["left"]) - int(nearest["left"])) <= 150
         )
         promo_norm = norm(promo_text)
-        # No convertir acumulaciones en ChequeAhorro en descuentos inmediatos.
         if re.search(r"chequeahorro|acumul|proximo cheque", promo_norm):
             continue
 
@@ -290,9 +290,7 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> None:
             continue
 
         offer["promotion"] = promotion
-        offer["effective_price"] = round(
-            float(offer["price_eur"]) * promotion["effective_unit_factor"], 4
-        )
+        offer["effective_price"] = round(float(offer["price_eur"]) * promotion["effective_unit_factor"], 4)
         if offer.get("price_per_unit") is not None and offer.get("price_per_unit_unit"):
             offer["effective_price_per_unit"] = round(
                 float(offer["price_per_unit"]) * promotion["effective_unit_factor"], 4
@@ -301,7 +299,6 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> None:
         offer["promotion_evidence"] = promo_text[:500]
         offer["promotion_source"] = "flyer_image_ocr"
         offer["promotion_review_required"] = True
-
 
 
 def probe_official_store_flyer(session: requests.Session) -> dict:
