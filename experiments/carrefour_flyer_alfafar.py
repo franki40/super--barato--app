@@ -173,7 +173,7 @@ def extract_page(html: str, page_no: int, url: str) -> list[dict]:
             promo = {"type": "3x2", "minimum_quantity": 3, "effective_unit_factor": 2 / 3}
         elif re.search(r"\b2\s*[x×]\s*1\b", block_text, re.I):
             promo = {"type": "2x1", "minimum_quantity": 2, "effective_unit_factor": 0.5}
-        elif re.search(r"2ª\s*unidad\s*-?\s*50\s*%", block_text, re.I):
+        elif re.search(r"2(?:ª|a)\s*unidad\s*-?\s*50\s*%", block_text, re.I):
             promo = {"type": "second_unit_50_percent", "minimum_quantity": 2, "effective_unit_factor": 0.75}
 
         unit = pack_unit(names[0], flyer_price, block_text)
@@ -229,7 +229,7 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> dict:
         text = norm(str(line.get("text", "")))
         if len(text) > 70 or re.search(r"chequeahorro|acumul|proximo cheque", text):
             continue
-        if re.search(r"\b3\s*[x×]\s*2\b|\b2\s*[x×]\s*1\b|2ª\s*unidad|segunda\s*unidad", text, re.I):
+        if re.search(r"\b3\s*[x×]\s*2\b|\b2\s*[x×]\s*1\b|2(?:ª|a)\s*unidad|segunda\s*unidad", text, re.I):
             promo_lines.append(line)
 
     def distance(left: dict, right: dict) -> float:
@@ -330,7 +330,7 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> dict:
         elif re.search(r"\b2\s*[x×]\s*1\b", promo_norm):
             promotion = {"type": "2x1", "minimum_quantity": 2, "effective_unit_factor": 0.5}
         else:
-            second = re.search(r"(?:2ª|segunda)\s*unidad.{0,45}?(\d{1,2})\s*%", promo_norm)
+            second = re.search(r"(?:(?:2ª|2a|segunda))\s*unidad.{0,45}?(\d{1,2})\s*%", promo_norm)
             if second:
                 discount = int(second.group(1))
                 promotion = {
