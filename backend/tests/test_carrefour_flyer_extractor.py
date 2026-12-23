@@ -35,6 +35,21 @@ class CarrefourFlyerExtractorTests(unittest.TestCase):
         self.assertEqual(offers[0]["price_per_unit"], 9.89)
         self.assertEqual(offers[0]["price_per_unit_unit"], "kg")
 
+
+    def test_explicit_price_per_kg_overrides_box_weight(self):
+        html = """
+        <html><body>
+          <p>Productos y precios leídos automáticamente de la página 1 del folleto.</p>
+          <p>Gambón 20/30 piezas por kg Caja de 2 kg</p>
+          <p>8,89 €</p>
+          <a>Ver ficha e histórico →</a>
+        </body></html>
+        """
+        offers = extract_page(html, 1, "https://example.test/page/1")
+        self.assertEqual(len(offers), 1)
+        self.assertEqual(offers[0]["price_per_unit"], 8.89)
+        self.assertEqual(offers[0]["unit_size"], "1 kg")
+
     def test_keeps_three_for_two_minimum_quantity(self):
         html = """
         <html><body>
