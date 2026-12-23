@@ -30,3 +30,28 @@ jobs:
       - name: Ejecutar pruebas del adaptador
         working-directory: backend
         run: PYTHONPATH=. pytest -q tests/test_quecomprar_api.py
+      - name: Verificar API pública real en Valencia
+        run: |
+          python - <<'PY'
+          import requests
+          response = requests.get(
+              "https://quecomprar.org/api/v1/offers",
+              params={
+                  "query": "leche entera",
+                  "city": "Valencia",
+                  "stores": "Carrefour,Dia,Eroski",
+                  "sort": "unit_price",
+                  "limit": 25,
+              },
+              headers={"Accept": "application/json", "User-Agent": "SuperBarato/1.0"},
+              timeout=20,
+          )
+          response.raise_for_status()
+          data = response.json()
+          assert isinstance(data.get("offers"), list), "La API no devolvió offers como lista"
+          print("API real OK")
+          print("Actualizado:", data.get("updated_at"))
+          print("Cadenas consultadas:", data.get("chains_searched"))
+          print("Ofertas recibidas:", len(data["offers"]))
+          print("Cadenas presentes:", sorted({o.get("store") for o in data["offers"] if o.get("store")}))
+          PY
