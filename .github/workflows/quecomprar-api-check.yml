@@ -55,6 +55,7 @@ jobs:
               data = response.json()
               offers = data.get("offers", [])
               print(f"\n[{city}] {query} / {stores}: {len(offers)} ofertas")
+              print("Tiendas cercanas:", data.get("nearest_stores"))
               for offer in offers[:8]:
                   print({
                       "chain": offer.get("store"),
@@ -65,5 +66,9 @@ jobs:
                       "valid_until": offer.get("valid_until"),
                       "availability": offer.get("availability"),
                       "doubt": offer.get("price_doubt"),
+                  "store_id": offer.get("store_id"),
+                  "store_address": offer.get("store_address"),
+                  "store_name": offer.get("store_name"),
+                  "flyer_page": offer.get("flyer_page"),
                   })
           PY
