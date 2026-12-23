@@ -59,6 +59,19 @@ def pack_unit(name: str, price: float, block: str) -> dict:
     match = PACK_RE.search(text)
     if match:
         count = int(match.group(1) or 1)
+        # Muchos folletos escriben primero el tamaño y después "Pack 12 unidades"
+        # (p. ej. "lata 33 cl Pack 12 unidades"). Contar el contenido completo.
+        suffix = text[match.end():match.end() + 55]
+        suffix_pack = re.search(
+            r"\\bpack\\s*(\\d+)\\s*(?:unidades?|uds?|latas?|botellas?)?\\b",
+            suffix,
+        )
+        prefix = text[max(0, match.start() - 35):match.start()]
+        prefix_pack = re.search(r"\\bpack\\s*(\\d+)\\b", prefix)
+        if suffix_pack:
+            count *= int(suffix_pack.group(1))
+        elif prefix_pack and not match.group(1):
+            count *= int(prefix_pack.group(1))
         amount = float(match.group(2).replace(",", ".")) * count
         unit = match.group(3).lower()
         if unit in ("g", "kg"):
