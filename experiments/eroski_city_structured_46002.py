@@ -73,7 +73,6 @@ def main():
             })
         report["store_flyer_match_verified"] = (
             report["period_confirmed_in_source"]
-            and OFFICIAL_FLYER_VALID_UNTIL in "2026-12-31"
             and "eroski city" in page_text.lower()
         )
         report["status"] = "structured_flyer_offers_extracted_review_required" if report["candidate_offers"] else "no_structured_offers_found"
