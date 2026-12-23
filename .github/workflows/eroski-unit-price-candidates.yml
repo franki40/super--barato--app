@@ -2,6 +2,8 @@ name: Experimento candidatos Eroski por precio unitario
 
 on:
   pull_request:
+    branches:
+      - "experiment/flyers-valencia-ocr"
     paths:
       - "experiments/eroski_flyer_ocr_46002.py"
       - "backend/tests/test_eroski_unit_price_candidates.py"
