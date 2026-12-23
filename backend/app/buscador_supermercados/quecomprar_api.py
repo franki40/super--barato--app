@@ -69,6 +69,7 @@ def _promotion_factor(conditions: str | None) -> tuple[float, bool, str | None]:
             r"(?:2\s*(?:ª|a|da)?\s*unidad|segunda unidad)\s*[-–:]?\s*\d{1,2}\s*%",
             r"comprando\s*\d+\s*(?:unidades?|packs?)?",
             r"la unidad sale a\s*[\d,.]+\s*€?",
+            r"(?:el\s*)?(?:kg|kilo|litro|l)\s+(?:sale\s+a|sale\s+por|a)\s*[\d,.]+\s*€?",
             r"descuento", r"combina", r"unidades?", r"pack",
         ):
             remainder = re.sub(pattern, " ", remainder)
@@ -156,7 +157,10 @@ def fetch_flyer_offers(
         effective_unit_price = float(unit_price) * factor
         effective_price = float(price) * factor
         announced_unit_price = _announced_unit_price(raw.get("conditions"))
-        if announced_unit_price is not None and abs(announced_unit_price - effective_unit_price) > max(0.03, effective_unit_price * 0.02):
+        if announced_unit_price is not None and not any(
+            abs(announced_unit_price - reference) <= max(0.03, reference * 0.02)
+            for reference in (effective_unit_price, float(unit_price))
+        ):
             promotion_review = True
         offers.append({
             "supermarket_code": chain.lower(),
