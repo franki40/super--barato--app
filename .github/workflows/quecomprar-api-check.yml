@@ -101,19 +101,24 @@ jobs:
                       "offers": flyer.get("offers"),
                       "nearest_store": flyer.get("nearest_store"),
                   })
-          # DIA 1671: coordenadas verificadas de Av. de l'Oest, 19, Valencia.
-          response = requests.get(
-              base,
-              params={"query": "queso", "latitude": 39.47261, "longitude": -0.37936,
-                      "radius_km": 3, "stores": "Dia", "sort": "unit_price", "limit": 25},
-              headers=headers, timeout=20,
-          )
-          response.raise_for_status()
-          data = response.json()
-          print("\\n[DIA 1671] tiendas cercanas:", data.get("nearest_stores"))
-          print("[DIA 1671] ofertas:", [
-              (o.get("name"), o.get("price_eur"), o.get("unit_price_eur"),
-               o.get("unit_price_per"), o.get("valid_until"))
-              for o in data.get("offers", [])[:8]
-          ])
+          # Comprueba sucursales elegidas con municipio y coordenadas aproximadas.
+          for label, lat, lon, chain in [
+              ("DIA 1671", 39.47261, -0.37936, "Dia"),
+              ("EROSKI Marques Dos Aguas", 39.47210, -0.37660, "Eroski"),
+          ]:
+              response = requests.get(
+                  base,
+                  params={"query": "queso", "city": "Valencia",
+                          "latitude": lat, "longitude": lon, "radius_km": 3,
+                          "stores": chain, "sort": "unit_price", "limit": 25},
+                  headers=headers, timeout=20,
+              )
+              response.raise_for_status()
+              data = response.json()
+              print(f"\\n[{label}] tiendas cercanas:", data.get("nearest_stores"))
+              print(f"[{label}] ofertas:", [
+                  (o.get("name"), o.get("price_eur"), o.get("unit_price_eur"),
+                   o.get("unit_price_per"), o.get("valid_until"))
+                  for o in data.get("offers", [])[:8]
+              ])
           PY
