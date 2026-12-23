@@ -101,6 +101,52 @@ def _announced_unit_price(conditions: str | None) -> float | None:
     return _parse_euro_amount(match.group(1)) if match else None
 
 
+
+def _correct_multipack_unit_price(
+    name: str, size: str | None, price: float, unit_price: float, unit: str | None,
+) -> tuple[float, int | None, bool]:
+    """Corrige el €/kg o €/L si el proveedor divide por una sola pieza del pack."""
+    name_text = _normalise_text(name)
+    size_text = _normalise_text(size or "")
+    name_pack = re.search(r"\\bpack\\s*(\\d+)\\s*unidades?\\b", name_text)
+    size_pack = re.search(
+        r"\\bpack\\s*(\\d+)\\s*x\\s*([\\d.,]+)\\s*(kg|g|l|ml)\\b",
+        size_text,
+    )
+    count = int(name_pack.group(1)) if name_pack else None
+    if size_pack:
+        size_count = int(size_pack.group(1))
+        if count is not None and count != size_count:
+            return unit_price, count, True
+        count = size_count
+        amount_text, amount_unit = size_pack.group(2), size_pack.group(3)
+    else:
+        amount_match = re.search(r"([\\d.,]+)\\s*(kg|g|l|ml)\\b", size_text)
+        if not amount_match:
+            return unit_price, count, bool(count and unit in {"kg", "l"})
+        amount_text, amount_unit = amount_match.group(1), amount_match.group(2)
+    if not count or count <= 1:
+        return unit_price, count, False
+    amount = _parse_euro_amount(amount_text)
+    if amount is None:
+        return unit_price, count, True
+    if unit == "kg" and amount_unit in {"g", "kg"}:
+        single_size = amount / 1000 if amount_unit == "g" else amount
+    elif unit == "l" and amount_unit in {"ml", "l"}:
+        single_size = amount / 1000 if amount_unit == "ml" else amount
+    else:
+        return unit_price, count, True
+    single_based = price / single_size
+    pack_based = price / (single_size * count)
+    tolerance_single = max(0.03, single_based * 0.02)
+    tolerance_pack = max(0.03, pack_based * 0.02)
+    if abs(unit_price - single_based) <= tolerance_single:
+        return pack_based, count, False
+    if abs(unit_price - pack_based) <= tolerance_pack:
+        return unit_price, count, False
+    return unit_price, count, True
+
+
 def fetch_flyer_offers(
     query: str,
     city: str = "Valencia",
@@ -156,13 +202,17 @@ def fetch_flyer_offers(
              if store.get("store") == chain),
             {},
         )
+        corrected_unit_price, package_count, pack_review = _correct_multipack_unit_price(
+            str(raw.get("name") or ""), raw.get("size"), float(price),
+            float(unit_price), str(raw.get("unit_price_per") or "").casefold(),
+        )
         factor, promotion_review, promotion_type = _promotion_factor(raw.get("conditions"))
-        effective_unit_price = float(unit_price) * factor
+        effective_unit_price = corrected_unit_price * factor
         effective_price = float(price) * factor
         announced_unit_price = _announced_unit_price(raw.get("conditions"))
         if announced_unit_price is not None and not any(
             abs(announced_unit_price - reference) <= max(0.03, reference * 0.02)
-            for reference in (effective_unit_price, float(unit_price))
+            for reference in (effective_unit_price, corrected_unit_price)
         ):
             promotion_review = True
         offers.append({
@@ -176,7 +226,8 @@ def fetch_flyer_offers(
             "price": effective_price,
             "price_per_unit": effective_unit_price,
             "regular_price": float(price),
-            "regular_price_per_unit": float(unit_price),
+            "regular_price_per_unit": corrected_unit_price,
+            "package_count": package_count,
             "promotion_factor": factor,
             "promotion_type": promotion_type,
             "announced_unit_price": announced_unit_price,
@@ -192,7 +243,7 @@ def fetch_flyer_offers(
             "nearest_store_name": nearest.get("name"),
             "nearest_store_address": nearest.get("address"),
             "nearby_store_verified": raw.get("availability") == "verified_nearby" and bool(nearest),
-            "review_required": bool(raw.get("price_doubt") or promotion_review or raw.get("requires_loyalty_card")),
+            "review_required": bool(raw.get("price_doubt") or promotion_review or pack_review or raw.get("requires_loyalty_card")),
             "availability_note": "La tienda cercana está localizada; las existencias del producto no están verificadas.",
             "conditions": raw.get("conditions"),
             "requires_loyalty_card": raw.get("requires_loyalty_card", False),
