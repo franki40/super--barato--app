@@ -213,24 +213,31 @@ def ocr_image_lines(image_bytes: bytes) -> list[dict]:
 
 
 def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> None:
-    """Asocia una promoción solo si nombre y distintivo aparecen próximos en la imagen."""
-    promo_lines = [
-        line for line in ocr_lines
+    """Asocia promociones por proximidad bidimensional estricta, nunca solo por altura."""
+    promo_lines = []
+    for line in ocr_lines:
+        text = norm(str(line.get("text", "")))
+        # Ignorar explicaciones generales del folleto y beneficios diferidos.
+        if len(text) > 55 or re.search(r"chequeahorro|acumul|proximo cheque", text):
+            continue
         if re.search(
             r"\b3\s*[x×]\s*2\b|\b2\s*[x×]\s*1\b|2ª\s*unidad|segunda\s*unidad",
-            norm(str(line.get("text", ""))),
-            re.I,
-        )
-    ]
+            text, re.I,
+        ):
+            promo_lines.append(line)
     if not promo_lines:
         return
+
     for offer in offers:
         name_tokens = {
-            token for token in re.findall(r"[a-z0-9]+", norm(offer["product_name_candidate"]))
+            token for token in re.findall(
+                r"[a-z0-9]+", norm(offer["product_name_candidate"])
+            )
             if len(token) > 2 and token not in {"carrefour", "extra", "classic", "mercado"}
         }
         if not name_tokens:
             continue
+
         matching_names = []
         for line in ocr_lines:
             tokens = set(re.findall(r"[a-z0-9]+", norm(str(line.get("text", "")))))
@@ -243,15 +250,28 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> None:
         name_score, _, name_line = matching_names[0]
         if name_score < 0.25:
             continue
-        nearest = min(promo_lines, key=lambda line: abs(int(line["top"]) - int(name_line["top"])))
-        distance = abs(int(nearest["top"]) - int(name_line["top"]))
-        if distance > 180:
+
+        # La proximidad se mide en ambos ejes: evita asociar un distintivo
+        # de otra columna o un texto promocional general del pie de página.
+        def distance(line: dict) -> float:
+            dy = int(line["top"]) - int(name_line["top"])
+            dx = int(line["left"]) - int(name_line["left"])
+            return (dx * dx + dy * dy) ** 0.5
+
+        nearest = min(promo_lines, key=distance)
+        if distance(nearest) > 150:
             continue
+
         promo_text = " ".join(
             str(line["text"]) for line in ocr_lines
-            if abs(int(line["top"]) - int(nearest["top"])) <= 95
+            if abs(int(line["top"]) - int(nearest["top"])) <= 55
+            and abs(int(line["left"]) - int(nearest["left"])) <= 150
         )
         promo_norm = norm(promo_text)
+        # No convertir acumulaciones en ChequeAhorro en descuentos inmediatos.
+        if re.search(r"chequeahorro|acumul|proximo cheque", promo_norm):
+            continue
+
         promotion = None
         if re.search(r"\b3\s*[x×]\s*2\b", promo_norm):
             promotion = {"type": "3x2", "minimum_quantity": 3, "effective_unit_factor": 2 / 3}
@@ -268,6 +288,7 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> None:
                 }
         if not promotion:
             continue
+
         offer["promotion"] = promotion
         offer["effective_price"] = round(
             float(offer["price_eur"]) * promotion["effective_unit_factor"], 4
