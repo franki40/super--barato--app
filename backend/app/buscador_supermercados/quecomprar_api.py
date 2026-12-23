@@ -47,7 +47,10 @@ def _promotion_factor(conditions: str | None) -> tuple[float, bool, str | None]:
     if not conditions:
         return 1.0, False, None
     text = _normalise_text(conditions)
-    text = re.sub(r"[^,;]*\b(?:chequeahorro|cheque ahorro|puntos? extra|acumula|proximo cheque|cashback|saldo futuro)[^,;]*", " ", text)
+    text = re.sub(
+        r"\b(?:chequeahorro|cheque ahorro|puntos? extra|acumula|proximo cheque|cashback|saldo futuro)\b.*?(?=,\s*(?:el\s*(?:kg|kilo|litro|l)|la unidad sale)\b|$)",
+        " ", text,
+    )
     rules: list[tuple[float, str]] = []
     if re.search(r"\b3\s*x\s*2\b|\b3\s*por\s*2\b", text):
         rules.append((2 / 3, "3x2"))
@@ -70,7 +73,7 @@ def _promotion_factor(conditions: str | None) -> tuple[float, bool, str | None]:
             r"comprando\s*\d+\s*(?:unidades?|packs?)?",
             r"la unidad sale a\s*[\d,.]+\s*€?",
             r"(?:el\s*)?(?:kg|kilo|litro|l)\s+(?:sale\s+a|sale\s+por|a)\s*[\d,.]+\s*€?",
-            r"descuento", r"combina", r"unidades?", r"pack",
+            r"descuento", r"combina", r"unidades?", r"pack", r"\bde\b", r"\bdel\b",
         ):
             remainder = re.sub(pattern, " ", remainder)
         if re.sub(r"[\s,;.€-]", "", remainder):
