@@ -61,7 +61,9 @@ def main():
             img_response.raise_for_status()
             image = Image.open(BytesIO(img_response.content)).convert("RGB")
             enlarged = image.resize((image.width * 2, image.height * 2), Image.Resampling.LANCZOS)
-            ocr_text = pytesseract.image_to_string(enlarged, lang="spa+eng", config="--oem 1 --psm 11")
+            text_block = pytesseract.image_to_string(enlarged, lang="spa+eng", config="--oem 1 --psm 6")
+            text_sparse = pytesseract.image_to_string(enlarged, lang="spa+eng", config="--oem 1 --psm 11")
+            ocr_text = max((text_block, text_sparse), key=lambda value: len(value.strip()))
             lines = [re.sub(r"\s+", " ", line).strip() for line in ocr_text.splitlines() if line.strip()]
             report["pages"].append({
                 "page": page_no,
