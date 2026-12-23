@@ -47,6 +47,15 @@ def norm(value: str) -> str:
 
 def pack_unit(name: str, price: float, block: str) -> dict:
     text = norm(name + " " + block)
+    # Si el folleto fija el precio por kg/litro, esa base prevalece sobre
+    # menciones de caja (p. ej. caja de 2 kg a 8,89 €/kg).
+    if re.search(r"\b(?:el kg|por kg|kilo)\b", text):
+        return {"unit_size": "1 kg", "price_per_unit": round(price, 4), "price_per_unit_unit": "kg"}
+    if re.search(r"\b(?:el litro|por litro)\b", text):
+        return {"unit_size": "1 L", "price_per_unit": round(price, 4), "price_per_unit_unit": "L"}
+    # No interpretar rangos de peso de piezas (p. ej. 1–3 kg) como envase exacto.
+    if re.search(r"\d+(?:[,.]\d+)?\s*[-–]\s*\d+(?:[,.]\d+)?\s*(?:kg|g|ml|cl|l)\b", text):
+        return {"unit_size": None, "price_per_unit": None, "price_per_unit_unit": None}
     match = PACK_RE.search(text)
     if match:
         count = int(match.group(1) or 1)
@@ -57,10 +66,6 @@ def pack_unit(name: str, price: float, block: str) -> dict:
             return {"unit_size": f"{kg:g} kg", "price_per_unit": round(price / kg, 4), "price_per_unit_unit": "kg"} if kg > 0 else {}
         litres = amount if unit == "l" else amount / (1000 if unit == "ml" else 100)
         return {"unit_size": f"{litres:g} L", "price_per_unit": round(price / litres, 4), "price_per_unit_unit": "L"} if litres > 0 else {}
-    if re.search(r"\b(?:el kg|por kg|kilo)\b", text):
-        return {"unit_size": "1 kg", "price_per_unit": round(price, 4), "price_per_unit_unit": "kg"}
-    if re.search(r"\b(?:el litro|por litro)\b", text):
-        return {"unit_size": "1 L", "price_per_unit": round(price, 4), "price_per_unit_unit": "L"}
     return {"unit_size": None, "price_per_unit": None, "price_per_unit_unit": None}
 
 
