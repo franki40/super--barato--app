@@ -1,3 +1,5 @@
+"""Pruebas conservadoras del OCR Eroski."""
+
 import unittest
 
 from experiments.eroski_flyer_ocr_46002 import extract_tile_unit_price_candidates
