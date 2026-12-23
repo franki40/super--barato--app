@@ -43,6 +43,21 @@ class EroskiUnitPriceCandidateTests(unittest.TestCase):
         )
         self.assertEqual(result, [])
 
+    def test_rejects_unit_price_far_from_product_name_in_same_tile(self):
+        result = extract_tile_unit_price_candidates(
+            "Arroz\nTexto de otro producto\n\nLa piña en rodajas 510 g\n"
+            "Oferta 4,32 €\n\nMás texto\n10,62 €/kg",
+            page=18, tile=self.tile(), source_url="https://example.test/page18",
+        )
+        self.assertEqual(result, [])
+
+    def test_rejects_category_word_without_product_name(self):
+        result = extract_tile_unit_price_candidates(
+            "Arroz\nProducto diferente\n10,62 €/kg",
+            page=18, tile=self.tile(), source_url="https://example.test/page18",
+        )
+        self.assertEqual(result, [])
+
     def test_rejects_price_without_comparable_unit(self):
         result = extract_tile_unit_price_candidates(
             "Huevos tamaño L 2,49 €",
