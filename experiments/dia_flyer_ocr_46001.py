@@ -68,13 +68,25 @@ def main() -> None:
         document = fitz.open(stream=response.content, filetype="pdf")
         report["pdf_pages"] = document.page_count
         report["pdf_bytes"] = len(response.content)
-        cover_text = document[0].get_text("text")
-        report["cover_text_preview"] = cover_text[:500]
-        # Fail closed: never read a cached/old leaflet as if it were the current week.
-        cover_norm = norm(cover_text)
-        if not (("23/12" in cover_norm or "23 / 12" in cover_norm)
-                and ("29/12" in cover_norm or "29 / 12" in cover_norm)):
-            raise RuntimeError("El PDF descargado no acredita la vigencia 23/12–29/12/2026; se descarta para evitar precios caducados.")
+        # Algunos PDF de DIA son escaneos sin capa de texto; intentar OCR de las primeras páginas.
+        date_evidence = []
+        cover_text = ""
+        for page_index in range(min(document.page_count, 4)):
+            page = document[page_index]
+            page_text = page.get_text("text")
+            if not page_text.strip():
+                pix = page.get_pixmap(matrix=fitz.Matrix(2.5, 2.5), alpha=False)
+                image = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+                page_text = pytesseract.image_to_string(image, lang="spa+eng", config="--oem 1 --psm 11")
+            if page_index == 0:
+                cover_text = page_text
+            if re.search(r"23\\s*[/.-]\\s*12", norm(page_text)) and re.search(r"29\\s*[/.-]\\s*12", norm(page_text)):
+                date_evidence.append({"page": page_index + 1, "text": page_text[:700]})
+        report["cover_text_preview"] = cover_text[:700]
+        report["date_evidence"] = date_evidence
+        # Fail closed: no price candidates from a flyer whose dates are not visibly confirmed.
+        if not date_evidence:
+            raise RuntimeError("El PDF descargado no acredita mediante texto u OCR la vigencia 23/12–29/12/2026; se descarta para evitar precios caducados.")
         for page_index, page in enumerate(document):
             raw_text = page.get_text("text")
             if not raw_text.strip():
