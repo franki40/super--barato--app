@@ -124,7 +124,7 @@ def _offer_with_conditions(conditions, price=4.99, unit_price=4.99, name="Leche 
             return Response()
 
     result = fetch_flyer_offers(
-        "leche entera", session=Session(), as_of=date(2026, 12, 23)
+        "", session=Session(), as_of=date(2026, 12, 23)
     )
     return result["offers"][0]
 
