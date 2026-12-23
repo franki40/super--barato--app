@@ -122,7 +122,7 @@ def main():
                         "ocr_text_length": len(tile_text.strip()),
                         "ocr_preview": tile_text[:1100],
                     })
-            text = "\\n".join(tile_texts)
+            text = "\n".join(tile_texts)
             clean_lines = [re.sub(r"\\s+", " ", x).strip() for x in text.splitlines() if x.strip()]
             dates = ["/".join(m.groups()) for m in DATE_RE.finditer(text)]
             report["validity_dates_found"].extend(dates)
@@ -132,8 +132,7 @@ def main():
                 "image_bytes": len(response.content),
                 "image_size": list(image.size),
                 "ocr_text_length": len(text),
-                "ocr_pass_block_length": len(pass_block),
-                "ocr_pass_sparse_length": len(pass_sparse),
+                "ocr_tiles": tile_records,
                 "ocr_preview": text[:2600],
                 "dates": dates,
             }
