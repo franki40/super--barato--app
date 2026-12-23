@@ -185,6 +185,23 @@ class CarrefourFlyerExtractorTests(unittest.TestCase):
         self.assertEqual(offers[0]["promotion"]["type"], "3x2")
         self.assertNotIn("promotion", offers[1])
 
+    def test_second_unit_discount_survives_accent_normalization(self):
+        offers = [{
+            "product_name_candidate": "Aceite de oliva virgen extra COOSUR 1 L",
+            "price_eur": 7.39,
+            "price_per_unit": 7.39,
+            "price_per_unit_unit": "L",
+        }]
+        lines = [
+            {"text": "Aceite de oliva virgen extra COOSUR 1 L", "top": 300, "left": 180},
+            {"text": "2ª unidad -70%", "top": 350, "left": 190},
+        ]
+        diagnostics = attach_image_promotions(offers, lines)
+        self.assertEqual(offers[0]["promotion"]["type"], "second_unit_70_percent")
+        self.assertEqual(offers[0]["effective_price"], 4.063)
+        self.assertEqual(offers[0]["effective_price_per_unit"], 4.063)
+        self.assertEqual(diagnostics["promotion_count_attached"], 1)
+
     def test_deferred_chequeahorro_is_not_an_immediate_discount(self):
         offers = [{
             "product_name_candidate": "Cerveza ALHAMBRA Tradicional Lata 33 cl",
