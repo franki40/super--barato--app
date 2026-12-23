@@ -108,9 +108,9 @@ def _correct_multipack_unit_price(
     """Corrige el €/kg o €/L si el proveedor divide por una sola pieza del pack."""
     name_text = _normalise_text(name)
     size_text = _normalise_text(size or "")
-    name_pack = re.search(r"\\bpack\\s*(\\d+)\\s*unidades?\\b", name_text)
+    name_pack = re.search(r"\bpack\s*(\d+)\s*unidades?\b", name_text)
     size_pack = re.search(
-        r"\\bpack\\s*(\\d+)\\s*x\\s*([\\d.,]+)\\s*(kg|g|l|ml)\\b",
+        r"\bpack\s*(\d+)\s*x\s*([\d.,]+)\s*(kg|g|l|ml)\b",
         size_text,
     )
     count = int(name_pack.group(1)) if name_pack else None
@@ -121,7 +121,7 @@ def _correct_multipack_unit_price(
         count = size_count
         amount_text, amount_unit = size_pack.group(2), size_pack.group(3)
     else:
-        amount_match = re.search(r"([\\d.,]+)\\s*(kg|g|l|ml)\\b", size_text)
+        amount_match = re.search(r"([\d.,]+)\s*(kg|g|l|ml)\b", size_text)
         if not amount_match:
             return unit_price, count, bool(count and unit in {"kg", "l"})
         amount_text, amount_unit = amount_match.group(1), amount_match.group(2)
