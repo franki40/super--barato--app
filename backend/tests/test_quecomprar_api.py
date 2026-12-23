@@ -1,3 +1,5 @@
+from datetime import date
+
 from app.buscador_supermercados.quecomprar_api import fetch_flyer_offers
 
 
@@ -51,7 +53,7 @@ class FakeSession:
 
 def test_fetch_maps_current_flyer_offers_and_keeps_attribution():
     session = FakeSession()
-    result = fetch_flyer_offers("leche entera", city="Valencia", session=session)
+    result = fetch_flyer_offers("leche entera", city="Valencia", session=session, as_of=date(2026, 12, 23))
 
     assert len(result["offers"]) == 1
     offer = result["offers"][0]
@@ -66,6 +68,6 @@ def test_fetch_maps_current_flyer_offers_and_keeps_attribution():
 
 def test_rejects_unselected_chain_and_expired_flyer():
     result = fetch_flyer_offers(
-        "leche entera", chains=("Dia",), session=FakeSession()
+        "leche entera", chains=("Dia",), session=FakeSession(), as_of=date(2026, 12, 23)
     )
     assert all(offer["supermarket"] == "Dia" for offer in result["offers"])
