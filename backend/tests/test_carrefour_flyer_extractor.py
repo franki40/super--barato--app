@@ -151,5 +151,36 @@ class CarrefourFlyerExtractorTests(unittest.TestCase):
         self.assertEqual(offers[0]["promotion"]["minimum_quantity"], 3)
 
 
+    def test_promotion_in_other_column_is_not_attached(self):
+        offers = [{
+            "product_name_candidate": "Turrón SUCHARD 230 g",
+            "price_eur": 4.90,
+        }, {
+            "product_name_candidate": "Gambón 20/30 piezas por kg",
+            "price_eur": 8.89,
+        }]
+        lines = [
+            {"text": "Turron SUCHARD 230 g", "top": 340, "left": 100},
+            {"text": "3 x 2", "top": 350, "left": 120},
+            {"text": "Gambon 20 30 piezas por kg", "top": 345, "left": 650},
+        ]
+        attach_image_promotions(offers, lines)
+        self.assertEqual(offers[0]["promotion"]["type"], "3x2")
+        self.assertNotIn("promotion", offers[1])
+
+    def test_deferred_chequeahorro_is_not_an_immediate_discount(self):
+        offers = [{
+            "product_name_candidate": "Cerveza ALHAMBRA Tradicional Lata 33 cl",
+            "price_eur": 8.89,
+        }]
+        lines = [
+            {"text": "Cerveza ALHAMBRA Tradicional Lata 33 cl", "top": 340, "left": 100},
+            {"text": "2 x 1", "top": 350, "left": 120},
+            {"text": "Acumulación en tu próximo ChequeAhorro", "top": 365, "left": 125},
+        ]
+        attach_image_promotions(offers, lines)
+        self.assertNotIn("promotion", offers[0])
+
+
 if __name__ == "__main__":
     unittest.main()
