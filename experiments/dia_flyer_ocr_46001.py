@@ -18,6 +18,7 @@ STORE_ADDRESS = "Av. de l'Oest, 19, Valencia 46001"
 STORE_PAGE = "https://radarsuper.com/d/valencia/valencia/dia-valencia-1671"
 FLYER_ID = "21548"
 FLYER_PAGE = f"https://radarsuper.com/folletos/dia/dia-{FLYER_ID}?pagina=1"
+FLYER_PAGE_TEMPLATE = f"https://radarsuper.com/folletos/dia/dia-{FLYER_ID}?pagina={{page}}"
 IMAGE_PATTERN = f"https://radarsuper.com/img/s/chain-leaflets/dia/{FLYER_ID}/page-{{page:03d}}.jpg?quality=80&width=1200"
 OUT = Path("dia-flyer-ocr-46001.json")
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; SuperBaratoResearch/1.0)"}
@@ -59,7 +60,38 @@ def main() -> None:
         if store_response.status_code != 200:
             report["store_page_note"] = "La ficha de tienda no se pudo descargar desde el runner; se conserva como referencia pública."
 
+        # Preferir el texto estructurado que acompaña a cada página del folleto.
+        structured_offers = []
+        structured_pages = 0
         for page_no in range(1, 14):
+            page_url = FLYER_PAGE_TEMPLATE.format(page=page_no)
+            page_response = requests.get(page_url, headers=HEADERS, timeout=12)
+            if page_response.status_code != 200:
+                continue
+            structured_pages += 1
+            soup = BeautifulSoup(page_response.text, "html.parser")
+            page_text = soup.get_text("\\n", strip=True)
+            marker = "Productos y precios leídos automáticamente de la página"
+            if marker not in page_text:
+                continue
+            section = page_text.split(marker, 1)[1]
+            for stop in ("Ir a Carrefour", "Pregunta sobre este folleto", "Comentarios del folleto"):
+                if stop in section:
+                    section = section.split(stop, 1)[0]
+            for line in [re.sub(r"\\s+", " ", x).strip() for x in section.splitlines() if x.strip()]:
+                prices = [m.group(1).replace(",", ".") for m in PRICE_RE.finditer(line)]
+                if prices and len(line) > 12:
+                    structured_offers.append({
+                        "page": page_no, "raw_offer": line[:500],
+                        "prices_eur": prices, "source_url": page_url,
+                        "review_required": True, "stock_verified": False,
+                    })
+        report["structured_pages_read"] = structured_pages
+        report["structured_offers"] = structured_offers
+        if structured_offers:
+            report["status"] = "structured_flyer_offers_extracted_review_required"
+        else:
+            for page_no in range(1, 14):
             image_url = IMAGE_PATTERN.format(page=page_no)
             response = requests.get(image_url, headers=HEADERS, timeout=25)
             if response.status_code == 404:
