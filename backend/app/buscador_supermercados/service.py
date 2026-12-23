@@ -11,6 +11,7 @@ from app.scrapers.base import BaseScraper
 from app.scrapers.mercadona import MercadonaScraper
 from app.scrapers.consum import ConsumScraper
 from app.buscador_supermercados.lidl_api import LidlApiSearch
+from app.buscador_supermercados.quecomprar_api import fetch_flyer_offers
 
 logger = logging.getLogger(__name__)
 # No se modifican los scrapers de Mercadona ni Consum.
@@ -46,7 +47,7 @@ def _unit_is_verified(supermarket_code: str, unit_size: str | None, expected_uni
     # confirmó la unidad de referencia de las categorías admitidas.
     if supermarket_code == "mercadona":
         return True
-    if supermarket_code not in {"consum", "lidl"} or not unit_size:
+    if supermarket_code not in {"consum", "lidl", "carrefour"} or not unit_size:
         return False
 
     description = _normalise(unit_size)
@@ -104,6 +105,28 @@ def _to_float(value: Any) -> float | None:
         return float(value)
     except (TypeError, ValueError):
         return None
+
+
+
+def _is_relevant_flyer(query: str, item: dict[str, Any]) -> bool:
+    """Tolera la marca al principio del nombre, pero exige producto principal."""
+    name = str(item.get("name") or "")
+    brand = str(item.get("brand") or "")
+    name_terms = _normalise(name).split()
+    brand_terms = _normalise(brand).split()
+    if brand_terms and name_terms[:len(brand_terms)] == brand_terms:
+        name_terms = name_terms[len(brand_terms):]
+    return _is_relevant(query, " ".join(name_terms))
+
+
+def _is_carrefour_alfafar(item: dict[str, Any]) -> bool:
+    """Solo acepta la tienda Carrefour cuyas coordenadas corresponden a Alfafar."""
+    lat = _to_float(item.get("nearest_store_latitude"))
+    lon = _to_float(item.get("nearest_store_longitude"))
+    if lat is None or lon is None:
+        return False
+    # Tolerancia aproximada de 100 m alrededor del hipermercado Carrefour Alfafar.
+    return abs(lat - 39.41895) <= 0.001 and abs(lon - (-0.37913)) <= 0.001
 
 
 def search_supermarkets(query: str, postal_code: str | None = None) -> dict[str, Any]:
@@ -165,6 +188,55 @@ def search_supermarkets(query: str, postal_code: str | None = None) -> dict[str,
                     "error": str(exc)[:500],
                 })
 
+
+    # Carrefour Alfafar: solo se añade cuando el CP identifica esa tienda y la
+    # API devuelve su posición exacta; no se cambia ningún scraper existente.
+    if postal_code == "46910" and expected_unit is not None:
+        try:
+            flyer_report = fetch_flyer_offers(
+                cleaned, city="Alfafar", chains=("Carrefour",)
+            )
+            for item in flyer_report.get("offers", []):
+                if not _is_relevant_flyer(cleaned, item):
+                    continue
+                if not _is_carrefour_alfafar(item):
+                    continue
+                if not item.get("nearby_store_verified") or item.get("review_required"):
+                    continue
+                unit = str(item.get("price_per_unit_unit") or "").casefold()
+                normalised_unit = "L" if unit == "l" else unit
+                if normalised_unit != expected_unit:
+                    continue
+                if not _unit_is_verified("carrefour", item.get("unit_size"), expected_unit):
+                    continue
+                candidates.append({
+                    "supermarket_code": "carrefour",
+                    "supermarket": "Carrefour Alfafar",
+                    "external_id": item["external_id"],
+                    "name": item["name"],
+                    "brand": item.get("brand"),
+                    "unit_size": item.get("unit_size"),
+                    "price": item["price"],
+                    "price_per_unit": item["price_per_unit"],
+                    "price_per_unit_unit": expected_unit,
+                    "url": item["url"],
+                    "image_url": item.get("image_url"),
+                    "store_address": "Avenida de la Albufera, s/n, 46910 Alfafar, Valencia, Spain",
+                    "store_specific_stock_verified": False,
+                    "source": "Qué Comprar",
+                    "attribution_url": item.get("attribution_url"),
+                    "valid_until": item.get("valid_until"),
+                    "conditions": item.get("conditions"),
+                    "requires_loyalty_card": item.get("requires_loyalty_card", False),
+                })
+        except Exception as exc:
+            logger.warning("Búsqueda de folleto Carrefour Alfafar fallida: %s", exc)
+            errors.append({
+                "supermarket_code": "carrefour",
+                "supermarket": "Carrefour Alfafar",
+                "error": str(exc)[:500],
+            })
+
     # Solo llegan aquí candidatos cuya unidad ha sido verificada para su fuente.
     comparable = [
         item for item in candidates
@@ -183,7 +255,7 @@ def search_supermarkets(query: str, postal_code: str | None = None) -> dict[str,
         "postal_code": postal_code,
         "cheapest": winner,
         "matches_found": len(candidates),
-        "supermarkets_checked": len(SEARCHERS),
+        "supermarkets_checked": len(SEARCHERS) + (1 if postal_code == "46910" else 0),
         "comparison_basis": comparison_basis,
         "errors": errors,
         "note": (
