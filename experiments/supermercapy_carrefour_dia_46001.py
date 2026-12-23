@@ -11,7 +11,8 @@ from pathlib import Path
 
 from supermercapy import Carrefour, Dia, RetryPolicy
 
-POSTAL_CODE = "46001"
+CARREFOUR_POSTAL_CODE = "46910"  # Carrefour Alfafar; official leaflet store code 0001
+DIA_POSTAL_CODE = "46001"       # DIA Av. de l'Oest, 19; physical store ID 1671
 QUERIES = ("leche entera", "huevos", "aceite de oliva", "arroz", "pasta", "café molido")
 RETRY = RetryPolicy(max_attempts=1)
 OUT = Path("supermercapy-carrefour-dia-46001.json")
@@ -56,14 +57,26 @@ def terms_match(name, query):
 
 
 def run_carrefour():
-    result = {"store": "carrefour", "postal_code": POSTAL_CODE}
+    result = {"store": "carrefour", "postal_code": CARREFOUR_POSTAL_CODE}
     client = None
     try:
         client = Carrefour.from_postal_code(
-            POSTAL_CODE, timeout=20, retry_policy=RETRY, min_request_interval=0.5
+            CARREFOUR_POSTAL_CODE, timeout=20, retry_policy=RETRY, min_request_interval=0.5
         )
         result["status"] = "bound"
         result["sale_point"] = plain(getattr(client, "sale_point", None))
+        result["requested_store"] = {
+            "name": "Carrefour Alfafar",
+            "address": "Avenida de la Albufera, s/n, 46910 Alfafar, Valencia",
+            "official_store_url": "https://www.carrefour.es/tiendas-carrefour/hipermercados/carrefour/alfafar_valencia.aspx",
+            "official_leaflet_store_code": "0001",
+        }
+        result["sale_point_matches_official_leaflet_code"] = str(result["sale_point"]).zfill(4) == "0001"
+        # Carrefour's flyer code and supermercapy sale_point are different identifiers.
+        # Do not equate them without an explicit crosswalk from Carrefour.
+        result["store_binding_verified"] = False
+        result["store_binding_status"] = "awaiting_official_crosswalk"
+        result["products_store_verified"] = False
         result["queries"] = {}
         for query in QUERIES:
             try:
@@ -101,11 +114,11 @@ def run_carrefour():
 
 
 def run_dia():
-    result = {"store": "dia", "postal_code": POSTAL_CODE}
+    result = {"store": "dia", "postal_code": DIA_POSTAL_CODE}
     client = None
     try:
         client = Dia.from_postal_code(
-            POSTAL_CODE, timeout=20, retry_policy=RETRY, min_request_interval=0.5
+            DIA_POSTAL_CODE, timeout=20, retry_policy=RETRY, min_request_interval=0.5
         )
         result["status"] = "bound"
         result["physical_store_id"] = plain(getattr(client, "physical_store_id", None))
@@ -142,7 +155,7 @@ def run_dia():
 
 def main():
     report = {
-        "postal_code": POSTAL_CODE,
+        "postal_codes": {"carrefour_alfafar": CARREFOUR_POSTAL_CODE, "dia_valencia": DIA_POSTAL_CODE},
         "generated_at": datetime.now().astimezone().isoformat(),
         "carrefour": run_carrefour(),
         "dia": run_dia(),
@@ -150,7 +163,7 @@ def main():
     OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     for store in ("carrefour", "dia"):
         item = report[store]
-        print(f"{store}: {item.get('status')} — binding={item.get('sale_point', item.get('physical_store_id'))}")
+        print(f"{store}: {item.get('status')} — binding={item.get('sale_point', item.get('physical_store_id'))} — verified={item.get('store_binding_verified', item.get('store_binding_status'))}")
         if item.get("error"):
             print(f"  ERROR {item.get('error_type')}: {item['error']}")
         if store == "carrefour":

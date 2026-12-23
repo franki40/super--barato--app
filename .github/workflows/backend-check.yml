@@ -1,6 +1,9 @@
 name: Comprobar backend Python
 
 on:
+  push:
+    branches:
+      - "experiment/carrefour-alfafar-46910"
   pull_request:
     paths:
       - "backend/**"
