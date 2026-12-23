@@ -101,3 +101,81 @@ def test_offer_with_promotion_conditions_requires_review():
         as_of=date(2026, 12, 23),
     )
     assert result["offers"][0]["review_required"] is True
+
+
+def _offer_with_conditions(conditions, price=4.99, unit_price=4.99):
+    class Response(FakeResponse):
+        def json(self):
+            payload = super().json()
+            offer = payload["offers"][0]
+            offer.update({
+                "price_eur": price,
+                "unit_price_eur": unit_price,
+                "conditions": conditions,
+            })
+            return payload
+
+    class Session(FakeSession):
+        def get(self, url, **kwargs):
+            self.kwargs = kwargs
+            return Response()
+
+    result = fetch_flyer_offers(
+        "leche entera", session=Session(), as_of=date(2026, 12, 23)
+    )
+    return result["offers"][0]
+
+
+def test_two_for_one_is_calculated_and_future_cheque_is_ignored():
+    offer = _offer_with_conditions(
+        "2x1 Comprando 2 unidades, Acumula En tu próximo ChequeAhorro",
+        price=5.49, unit_price=5.49,
+    )
+    assert offer["price"] == 2.745
+    assert offer["price_per_unit"] == 2.745
+    assert offer["promotion_type"] == "2x1"
+    assert offer["review_required"] is False
+
+
+def test_three_for_two_uses_two_thirds_of_regular_price():
+    offer = _offer_with_conditions(
+        "3x2, Comprando 3, la unidad sale a 3,33€",
+        price=4.99, unit_price=4.99,
+    )
+    assert round(offer["price_per_unit"], 2) == 3.33
+    assert offer["promotion_type"] == "3x2"
+    assert offer["review_required"] is False
+
+
+def test_second_unit_seventy_percent_discount_uses_average_pair_price():
+    offer = _offer_with_conditions(
+        "2ª unidad -70% de descuento COMBINA",
+        price=7.25, unit_price=7.25,
+    )
+    assert round(offer["price_per_unit"], 4) == 4.7125
+    assert offer["promotion_type"] == "segunda unidad -70%"
+    assert offer["review_required"] is False
+
+
+def test_inconsistent_announced_unit_price_requires_review():
+    offer = _offer_with_conditions(
+        "El litro sale a 3,75€", price=17.45, unit_price=3.49,
+    )
+    assert offer["price_per_unit"] == 3.49
+    assert offer["review_required"] is True
+
+
+def test_points_only_do_not_reduce_price_or_require_review():
+    offer = _offer_with_conditions("4 PUNTOS EXTRA", price=1.29, unit_price=1.29)
+    assert offer["price_per_unit"] == 1.29
+    assert offer["promotion_factor"] == 1.0
+    assert offer["review_required"] is False
+
+
+def test_three_for_two_can_keep_matching_regular_unit_price_statement():
+    offer = _offer_with_conditions(
+        "2x1, Comprando 2, acumula 5,15€, El kg sale a 10,30€",
+        price=5.15, unit_price=10.30,
+    )
+    assert offer["price_per_unit"] == 5.15
+    assert offer["review_required"] is False
