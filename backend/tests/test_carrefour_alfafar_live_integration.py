@@ -30,6 +30,8 @@ def _carrefour_offer(**overrides):
         "image_url": None,
         "nearest_store_latitude": 39.418947,
         "nearest_store_longitude": -0.379131,
+        "nearest_store_name": "Carrefour Alfafar",
+        "nearest_store_address": "Avenida de la Albufera s/n, Alfafar",
         "nearby_store_verified": True,
         "review_required": False,
         "valid_until": "2026-12-28",
@@ -41,15 +43,21 @@ def _carrefour_offer(**overrides):
     return offer
 
 
-def test_carrefour_alfafar_coordinates_are_accepted():
+def test_carrefour_alfafar_explicit_store_identity_is_accepted():
     assert service._is_carrefour_alfafar(_carrefour_offer())
 
 
-def test_other_carrefour_store_is_rejected():
+def test_other_carrefour_store_is_rejected_even_if_nearby():
     assert not service._is_carrefour_alfafar(_carrefour_offer(
-        nearest_store_latitude=39.472982,
-        nearest_store_longitude=-0.411716,
+        nearest_store_name="Carrefour Llocnou de la Corona",
+        nearest_store_address="Avenida Albufera 72, Llocnou de la Corona",
     ))
+
+def test_coordinates_alone_do_not_verify_store_identity():
+    offer = _carrefour_offer()
+    offer.pop("nearest_store_name")
+    offer.pop("nearest_store_address")
+    assert not service._is_carrefour_alfafar(offer)
 
 
 def test_brand_prefix_is_removed_before_product_relevance_check():
@@ -95,6 +103,8 @@ def test_search_rejects_carrefour_offer_if_nearest_store_is_not_alfafar(monkeypa
             "offers": [_carrefour_offer(
                 nearest_store_latitude=39.472982,
                 nearest_store_longitude=-0.411716,
+                nearest_store_name="Carrefour Llocnou de la Corona",
+                nearest_store_address="Avenida Albufera 72, Llocnou de la Corona",
             )]
         },
     )
