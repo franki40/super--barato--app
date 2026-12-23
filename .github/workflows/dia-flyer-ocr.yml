@@ -22,7 +22,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y tesseract-ocr tesseract-ocr-spa
           python -m pip install --upgrade pip
-          python -m pip install requests PyMuPDF Pillow pytesseract
+          python -m pip install requests PyMuPDF Pillow pytesseract beautifulsoup4
       - name: Descargar y validar folleto público DIA
         timeout-minutes: 5
         run: python experiments/dia_flyer_ocr_46001.py
