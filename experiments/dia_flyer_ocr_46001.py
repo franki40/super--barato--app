@@ -41,8 +41,8 @@ def norm(value: str) -> str:
 def parse_pack_unit(product_name: str, price_eur: str) -> dict:
     """Normaliza formato de envase y calcula €/kg o €/L cuando hay cantidad verificable."""
     text = norm(product_name)
-    multi = re.search(r"(?:pack[- ]?)?(\\d+)\\s*[x×]\\s*(\\d+(?:[,.]\\d+)?)\\s*(kg|g|ml|cl|l)\\b", text)
-    single = re.search(r"(\\d+(?:[,.]\\d+)?)\\s*(kg|g|ml|cl|l)\\b", text)
+    multi = re.search(r"(?:pack[- ]?)?(\d+)\s*[x×]\s*(\d+(?:[,.]\d+)?)\s*(kg|g|ml|cl|l)\b", text)
+    single = re.search(r"(\d+(?:[,.]\d+)?)\s*(kg|g|ml|cl|l)\b", text)
     if multi:
         count = int(multi.group(1))
         amount = float(multi.group(2).replace(",", "."))
