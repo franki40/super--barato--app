@@ -1,0 +1,35 @@
+name: Experimento navegador inteligente
+
+on:
+  push:
+    branches:
+      - "experiment/intelligent-browser-public-pages"
+  workflow_dispatch:
+
+jobs:
+  browser-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar Playwright
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+      - name: Abrir páginas públicas con Chromium
+        timeout-minutes: 8
+        run: python experiments/intelligent_browser_public_pages.py
+      - name: Guardar informe
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: intelligent-browser-public-pages-report
+          path: intelligent-browser-report.json
+          if-no-files-found: warn
+          retention-days: 7
