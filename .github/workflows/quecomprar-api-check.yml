@@ -42,6 +42,8 @@ jobs:
               ("leche entera", "Valencia", "Carrefour,Dia,Eroski"),
               ("aceite de oliva", "Valencia", "Carrefour,Dia,Eroski"),
               ("arroz", "Valencia", "Carrefour,Dia,Eroski"),
+              ("pasta", "Valencia", "Carrefour,Dia,Eroski"),
+              ("yogur", "Valencia", "Carrefour,Dia,Eroski"),
               ("huevos", "Valencia", "Carrefour,Dia,Eroski"),
               ("queso", "Valencia", "Carrefour,Dia,Eroski"),
               ("pollo", "Valencia", "Carrefour,Dia,Eroski"),
