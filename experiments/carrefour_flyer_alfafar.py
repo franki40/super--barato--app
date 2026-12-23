@@ -16,9 +16,12 @@ import requests
 from bs4 import BeautifulSoup
 
 POSTAL_CODE = "46910"
-STORE_CODE = "0001"
+# La ruta oficial /0001/folletos.e está enlazada desde la ficha de Alfafar,
+# pero no se ha verificado que "0001" sea el código interno de tienda.
+OFFICIAL_FLYER_ROUTE_ID = "0001"
 STORE_ADDRESS = "Avenida de la Albufera, s/n, 46910 Alfafar"
 STORE_PAGE = "https://www.carrefour.es/tiendas-carrefour/hipermercados/carrefour/alfafar_valencia.aspx"
+OFFICIAL_STORE_FLYER_PAGE = "https://www.carrefour.es/0001/folletos.e"
 FLYER_ID = "7930-3x2"
 FLYER_TEMPLATE = f"https://radarsuper.com/folletos/carrefour/{FLYER_ID}?pagina={{page}}"
 OUT = Path("carrefour-flyer-alfafar.json")
@@ -178,30 +181,53 @@ def extract_page(html: str, page_no: int, url: str) -> list[dict]:
     return offers
 
 
+
+def probe_official_store_flyer(session: requests.Session) -> dict:
+    """Comprueba la ruta pública oficial sin intentar sortear bloqueos."""
+    try:
+        response = session.get(OFFICIAL_STORE_FLYER_PAGE, timeout=18)
+        return {
+            "http_status": response.status_code,
+            "final_url": response.url,
+            "content_type": response.headers.get("content-type"),
+            "javascript_app_shell": "doesn't work properly without JavaScript" in response.text
+                or "enable JavaScript" in response.text,
+            "accessible": response.ok,
+        }
+    except requests.RequestException as exc:
+        return {"accessible": False, "error_type": type(exc).__name__, "error": str(exc)[:300]}
+
+
 def main() -> None:
     report = {
         "chain": "Carrefour",
         "postal_code": POSTAL_CODE,
-        "store_code": STORE_CODE,
+        "store_code": None,
+        "official_store_flyer_route_id": OFFICIAL_FLYER_ROUTE_ID,
         "store_address": STORE_ADDRESS,
         "store_page": STORE_PAGE,
+        "official_store_flyer_page": OFFICIAL_STORE_FLYER_PAGE,
+        "official_store_flyer_probe": None,
         "flyer_id": FLYER_ID,
         "flyer_page": FLYER_TEMPLATE.format(page=1),
         "generated_at": datetime.now().astimezone().isoformat(),
         "expected_validity": "2026-12-11/2026-12-28",
-        "store_flyer_association": "public_store_listing_reports_same_chainwide_carrefour_flyer",
+        "store_flyer_association": "official_store_page_links_to_store_flyer_route_but_extracted_flyer_identity_not_verified",
         "store_binding_verified": False,
         "stock_verified": False,
         "pages_read": 0,
         "structured_offers": [],
         "policy": (
-            "Folleto público asociado por directorio a Carrefour Alfafar. "
+            "Folleto público encontrado en directorios para Carrefour Alfafar; "
             "Los precios del folleto son candidatos; no se confunden con precios "
-            "online ni se presume stock o precio final en caja de esta tienda."
+            "online ni se presume stock o precio final en caja. La ruta oficial " 
+            "de folletos de Alfafar se registra aparte; no se ha demostrado que " 
+            "este folleto concreto sea el que sirve esa ruta."
         ),
     }
     session = requests.Session()
     session.headers.update(HEADERS)
+    report["official_store_flyer_probe"] = probe_official_store_flyer(session)
     try:
         for page_no in range(1, 97):
             url = FLYER_TEMPLATE.format(page=page_no)
