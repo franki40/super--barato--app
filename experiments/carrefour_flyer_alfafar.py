@@ -440,9 +440,10 @@ def main() -> None:
                     image_response.raise_for_status()
                     ocr_lines = ocr_image_lines(image_response.content)
                     page_diagnostics = attach_image_promotions(grocery_offers, ocr_lines)
-                    if page_diagnostics.get("promo_lines") or page_diagnostics.get("identified_products"):
-                        page_diagnostics["page"] = page_no
-                        report["promotion_ocr_diagnostics"].append(page_diagnostics)
+                    page_diagnostics["page"] = page_no
+                    page_diagnostics["ocr_line_count"] = len(ocr_lines)
+                    page_diagnostics["ocr_lines_preview"] = ocr_lines[:80]
+                    report["promotion_ocr_diagnostics"].append(page_diagnostics)
                     report["ocr_pages_processed"] += 1
                 except Exception as ocr_exc:
                     report["ocr_errors"].append({
