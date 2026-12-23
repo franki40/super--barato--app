@@ -75,4 +75,37 @@ jobs:
                   "store_name": offer.get("store_name"),
                   "flyer_page": offer.get("flyer_page"),
                   })
+          # Comprueba la tienda exacta usando coordenadas geocodificadas de su dirección.
+          for label, address, chain in [
+              ("DIA 1671", "Av. de l'Oest 19, Valencia, Spain", "Dia"),
+              ("EROSKI Marques Dos Aguas", "Carrer del Marques de Dos Aigues 3, Valencia, Spain", "Eroski"),
+          ]:
+              geo = requests.get(
+                  "https://nominatim.openstreetmap.org/search",
+                  params={"q": address, "format": "jsonv2", "limit": 1},
+                  headers={"User-Agent": "SuperBarato/1.0 contact: project"},
+                  timeout=20,
+              )
+              geo.raise_for_status()
+              places = geo.json()
+              if not places:
+                  print(f"\n[{label}] Geocodificación sin resultado")
+                  continue
+              lat, lon = places[0]["lat"], places[0]["lon"]
+              response = requests.get(
+                  base,
+                  params={"query": "aceite de oliva", "latitude": lat,
+                          "longitude": lon, "radius_km": 5, "stores": chain,
+                          "sort": "unit_price", "limit": 25},
+                  headers=headers, timeout=20,
+              )
+              response.raise_for_status()
+              data = response.json()
+              print(f"\n[{label}] coords={lat},{lon}")
+              print("Tiendas cercanas:", data.get("nearest_stores"))
+              print("Ofertas:", [
+                  (o.get("store"), o.get("name"), o.get("price_eur"),
+                   o.get("unit_price_eur"), o.get("valid_until"))
+                  for o in data.get("offers", [])[:5]
+              ])
           PY
