@@ -82,7 +82,7 @@ def main() -> None:
                 page_text = pytesseract.image_to_string(image, lang="spa+eng", config="--oem 1 --psm 11")
             if page_index == 0:
                 cover_text = page_text
-            if re.search(r"23\\s*[/.-]\\s*12", norm(page_text)) and re.search(r"29\\s*[/.-]\\s*12", norm(page_text)):
+            if re.search(r"23\s*[/.-]\s*12", norm(page_text)) and re.search(r"29\s*[/.-]\s*12", norm(page_text)):
                 date_evidence.append({"page": page_index + 1, "text": page_text[:700]})
         report["cover_text_preview"] = cover_text[:700]
         report["date_evidence"] = date_evidence
