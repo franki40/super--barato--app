@@ -8,12 +8,28 @@ from __future__ import annotations
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 from typing import Any
+import unicodedata
+import re
 
 import requests
 
 API_URL = "https://quecomprar.org/api/v1/offers"
 SUPPORTED_CHAINS = {"Carrefour", "Dia", "Eroski", "Lidl", "Consum"}
 TIMEOUT_SECONDS = 12
+
+
+
+def _normalise_text(value: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", value.casefold())
+    return "".join(char for char in decomposed if not unicodedata.combining(char))
+
+
+def _matches_query(query: str, raw: dict[str, Any]) -> bool:
+    terms = re.findall(r"[a-z0-9]+", _normalise_text(query))
+    searchable = _normalise_text(" ".join(
+        str(raw.get(field) or "") for field in ("name", "category", "brand")
+    ))
+    return all(term in searchable for term in terms)
 
 
 def fetch_flyer_offers(
@@ -53,6 +69,8 @@ def fetch_flyer_offers(
         valid_from = raw.get("valid_from")
         valid_until = raw.get("valid_until")
         if chain not in selected or not raw.get("name") or not raw.get("url"):
+            continue
+        if query and not _matches_query(query, raw):
             continue
         if not isinstance(price, (int, float)) or price <= 0:
             continue
