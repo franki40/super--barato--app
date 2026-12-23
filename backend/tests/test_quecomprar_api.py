@@ -1,0 +1,71 @@
+from app.buscador_supermercados.quecomprar_api import fetch_flyer_offers
+
+
+class FakeResponse:
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return {
+            "source": "Qué Comprar",
+            "updated_at": "2026-12-23T12:58:00+01:00",
+            "offers": [
+                {
+                    "name": "Leche entera 1 l", "store": "Dia",
+                    "price_eur": 0.95, "unit_price_eur": 0.95,
+                    "unit_price_per": "l", "size": "1 l",
+                    "valid_until": "2026-12-29",
+                    "url": "https://quecomprar.org/oferta/123",
+                    "availability": "verified_nearby",
+                },
+                {
+                    "name": "Leche corporal", "store": "Carrefour",
+                    "price_eur": 1.2, "unit_price_eur": 1.2,
+                    "unit_price_per": "l", "size": "1 l",
+                    "valid_until": "2026-12-29",
+                    "url": "https://quecomprar.org/oferta/456",
+                },
+                {
+                    "name": "Leche entera 1 l", "store": "Eroski",
+                    "price_eur": 1.1, "unit_price_eur": 1.1,
+                    "unit_price_per": "l", "size": "1 l",
+                    "valid_until": "2026-12-20",
+                    "url": "https://quecomprar.org/oferta/789",
+                },
+            ],
+            "nearest_stores": [
+                {"store": "Dia", "name": "DIA Valencia", "address": "Valencia"}
+            ],
+            "attribution": {"required": True, "url": "https://quecomprar.org/"},
+        }
+
+
+class FakeSession:
+    def __init__(self):
+        self.kwargs = None
+
+    def get(self, url, **kwargs):
+        self.kwargs = kwargs
+        return FakeResponse()
+
+
+def test_fetch_maps_current_flyer_offers_and_keeps_attribution():
+    session = FakeSession()
+    result = fetch_flyer_offers("leche entera", city="Valencia", session=session)
+
+    assert len(result["offers"]) == 1
+    offer = result["offers"][0]
+    assert offer["supermarket_code"] == "dia"
+    assert offer["price_per_unit"] == 0.95
+    assert offer["price_per_unit_unit"] == "l"
+    assert offer["store_specific_stock_verified"] is False
+    assert offer["attribution_url"] == "https://quecomprar.org/oferta/123"
+    assert result["attribution"]["required"] is True
+    assert session.kwargs["params"]["city"] == "Valencia"
+
+
+def test_rejects_unselected_chain_and_expired_flyer():
+    result = fetch_flyer_offers(
+        "leche entera", chains=("Dia",), session=FakeSession()
+    )
+    assert all(offer["supermarket"] == "Dia" for offer in result["offers"])
