@@ -1,0 +1,32 @@
+name: Probar buscador localizador de productos
+
+on:
+  push:
+    branches:
+      - "experiment/product-locator-only"
+    paths:
+      - "experiments/product_locator_only.py"
+      - ".github/workflows/product-locator-experiment.yml"
+  workflow_dispatch:
+
+jobs:
+  locate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Ejecutar localizador público (sin precios)
+        run: python experiments/product_locator_only.py
+      - name: Guardar resultados
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: product-locator-only-report
+          path: product-locator-only-report.json
+          if-no-files-found: warn
+          retention-days: 7
