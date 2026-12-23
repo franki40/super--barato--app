@@ -77,11 +77,11 @@ def extract_structured_offers(report: dict) -> list[dict]:
             # Las páginas incluyen cabeceras, navegación y a veces varias fichas juntas;
             # si aparecen dos productos en el mismo bloque, se descarta para no cruzar precios.
             product_hint = re.compile(
-                r"\\b(?:leche|huevos?|aceite|arroz|pasta|cafe|pollo|pechuga|tomate|"
+                r"\b(?:leche|huevos?|aceite|arroz|pasta|cafe|pollo|pechuga|tomate|"
                 r"platano|banana|manzana|yogur|queso|atun|agua|azucar|aceitunas?|"
                 r"cerveza|vino|sidra|tostas?|tagliatelle|salami|jamon|cava|fanta|"
                 r"chocolate|patatas?|pescado|salmon|gambon|langostino|"
-                r"\\d+\\s?(?:g|kg|ml|cl|l|ud|uds|unidades?)\\b)",
+                r"\d+\s?(?:g|kg|ml|cl|l|ud|uds|unidades?)\b)",
                 re.I,
             )
             title_candidates = [
