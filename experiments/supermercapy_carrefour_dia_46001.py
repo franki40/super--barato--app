@@ -71,8 +71,12 @@ def run_carrefour():
             "official_store_url": "https://www.carrefour.es/tiendas-carrefour/hipermercados/carrefour/alfafar_valencia.aspx",
             "official_leaflet_store_code": "0001",
         }
-        result["store_binding_verified"] = str(result["sale_point"]).lstrip("0") == "1"
-        result["store_binding_status"] = "verified" if result["store_binding_verified"] else "mismatch"
+        result["sale_point_matches_official_leaflet_code"] = str(result["sale_point"]).zfill(4) == "0001"
+        # Carrefour's flyer code and supermercapy sale_point are different identifiers.
+        # Do not equate them without an explicit crosswalk from Carrefour.
+        result["store_binding_verified"] = False
+        result["store_binding_status"] = "awaiting_official_crosswalk"
+        result["products_store_verified"] = False
         result["queries"] = {}
         for query in QUERIES:
             try:
