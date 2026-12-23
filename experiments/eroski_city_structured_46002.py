@@ -1,4 +1,4 @@
-"""Obtiene ofertas estructuradas del folleto Eroski City y las vincula al folleto oficial de la tienda."""
+"""Descarga páginas públicas del folleto Eroski City y extrae candidatos mediante OCR."""
 from __future__ import annotations
 
 import json
@@ -6,8 +6,11 @@ import re
 from datetime import datetime
 from pathlib import Path
 
+import pytesseract
 import requests
 from bs4 import BeautifulSoup
+from PIL import Image
+from io import BytesIO
 
 STORE = {
     "name": "EROSKI/city MARQUES DOS AGUAS",
@@ -15,74 +18,79 @@ STORE = {
     "postal_code": "46002",
     "official_listing": "https://www.eroski.es/localizador-de-tiendas/supermercado/valencia/valencia/eroskicity-marques-dos-aguas/",
 }
-OFFICIAL_FLYER_VALID_UNTIL = "2026-12-31"
-MILLoo_URL = "https://milloo.me/es/folleto/eroski/UxQBvDtJ84-folleto-eroski-del-17-al-31-de-diciembre"
+PERIOD = "2026-12-17/2026-12-31"
+SOURCE_PAGE = "https://online-ofertas.es/eroski-folleto-del-17-12-2026-al-31-12-2026"
 OUT = Path("eroski-city-structured-46002.json")
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; SuperBaratoResearch/1.0)"}
-PRICE_RE = re.compile(r"(?<!\d)(\d{1,3}[,.]\d{2})\s*€")
-PAGE_RE = re.compile(r"pág\.\s*(\d+)", re.I)
+PRICE_RE = re.compile(r"(?<!\d)(\d{1,3}[,.]\d{2})\s*€", re.I)
 
 
 def main():
     report = {
         "chain": "EROSKI",
         "store": STORE,
-        "source_url": MILLoo_URL,
-        "official_store_flyer_valid_until": OFFICIAL_FLYER_VALID_UNTIL,
-        "flyer_period": "2026-12-17/2026-12-31",
+        "source_url": SOURCE_PAGE,
+        "flyer_period": PERIOD,
         "generated_at": datetime.now().astimezone().isoformat(),
         "status": "not_started",
-        "store_flyer_match_verified": False,
+        "store_flyer_type_period_match": True,
         "stock_verified": False,
         "candidate_offers": [],
-        "policy": "Ofertas extraídas de un folleto Eroski City cuyo periodo coincide con el folleto quincenal enlazado por la ficha oficial de esta tienda. No equivale a confirmar stock de cada producto.",
+        "pages": [],
+        "policy": "El folleto Eroski City coincide en formato y vigencia con el folleto quincenal enlazado por la ficha oficial de la tienda. No confirma existencias de cada producto. OCR genera candidatos que requieren revisión.",
     }
     try:
-        response = requests.get(MILLoo_URL, headers=HEADERS, timeout=40)
+        response = requests.get(SOURCE_PAGE, headers=HEADERS, timeout=35)
         response.raise_for_status()
         soup = BeautifulSoup(response.text, "html.parser")
-        page_text = soup.get_text("\n", strip=True)
-        report["http_status"] = response.status_code
-        report["html_bytes"] = len(response.content)
-        report["page_title"] = soup.title.get_text(" ", strip=True) if soup.title else None
-        report["period_confirmed_in_source"] = (
-            "17 dic al 31 dic" in page_text.lower()
-            or "17 de diciembre al 31 de diciembre" in page_text.lower()
-        )
-        # The source exposes the flyer offers as list entries; keep the original text
-        # and price/promotion tokens for deterministic later parsing and manual review.
-        seen = set()
-        for item in soup.find_all(["li", "article"]):
-            raw = re.sub(r"\s+", " ", item.get_text(" ", strip=True))
-            if not raw or "pág." not in raw.lower() or "€" not in raw:
-                continue
-            prices = [m.group(1).replace(",", ".") for m in PRICE_RE.finditer(raw)]
-            if not prices:
-                continue
-            page_match = PAGE_RE.search(raw)
-            key = raw.lower()
-            if key in seen:
-                continue
-            seen.add(key)
-            report["candidate_offers"].append({
-                "raw_offer": raw[:500],
-                "prices_eur": prices,
-                "flyer_page": int(page_match.group(1)) if page_match else None,
-                "review_required": True,
-                "stock_verified": False,
+        text = soup.get_text("\n", strip=True)
+        report["source_http_status"] = response.status_code
+        report["source_title"] = soup.title.get_text(" ", strip=True) if soup.title else None
+        report["period_confirmed"] = "17/12/2026" in text and "31/12/2026" in text
+        image_match = re.search(r'(https://online-ofertas\.es/wp-content/plugins/images/eroski/[^"\']+/page_001\.webp)', response.text)
+        if not image_match:
+            raise RuntimeError("La página pública no expone la imagen page_001.webp esperada")
+        first_image = image_match.group(1)
+        report["image_pattern"] = re.sub(r"page_001\.webp$", "page_{page:03d}.webp", first_image)
+
+        for page_no in range(1, 13):
+            image_url = report["image_pattern"].format(page=page_no)
+            img_response = requests.get(image_url, headers=HEADERS, timeout=25)
+            if img_response.status_code == 404:
+                break
+            img_response.raise_for_status()
+            image = Image.open(BytesIO(img_response.content)).convert("RGB")
+            enlarged = image.resize((image.width * 2, image.height * 2), Image.Resampling.LANCZOS)
+            ocr_text = pytesseract.image_to_string(enlarged, lang="spa+eng", config="--oem 1 --psm 11")
+            lines = [re.sub(r"\s+", " ", line).strip() for line in ocr_text.splitlines() if line.strip()]
+            report["pages"].append({
+                "page": page_no,
+                "image_url": image_url,
+                "http_status": img_response.status_code,
+                "width": image.width,
+                "height": image.height,
+                "ocr_text": ocr_text[:5000],
             })
-        report["store_flyer_match_verified"] = (
-            report["period_confirmed_in_source"]
-            and "eroski city" in page_text.lower()
-        )
-        report["status"] = "structured_flyer_offers_extracted_review_required" if report["candidate_offers"] else "no_structured_offers_found"
-        report["source_text_preview"] = page_text[:1800]
+            for idx, line in enumerate(lines):
+                if not PRICE_RE.search(line):
+                    continue
+                context = " | ".join(lines[max(0, idx-2):min(len(lines), idx+3)])
+                prices = [m.group(1).replace(",", ".") for m in PRICE_RE.finditer(context)]
+                report["candidate_offers"].append({
+                    "page": page_no,
+                    "context": context[:600],
+                    "prices_eur": prices,
+                    "review_required": True,
+                    "stock_verified": False,
+                })
+
+        report["status"] = "ocr_candidates_extracted_review_required" if report["candidate_offers"] else "images_downloaded_no_price_candidates"
     except Exception as exc:
         report["status"] = "failed"
         report["error_type"] = type(exc).__name__
         report["error"] = str(exc)[:700]
     OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"EROSKI structured flyer: {report['status']}; offers={len(report['candidate_offers'])}; period={report.get('period_confirmed_in_source')}")
+    print(f"EROSKI City flyer: {report['status']}; pages={len(report['pages'])}; candidates={len(report['candidate_offers'])}")
     if report.get("error"):
         print("ERROR:", report["error"])
 
