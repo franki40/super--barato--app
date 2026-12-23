@@ -82,3 +82,22 @@ def test_rejects_unselected_chain_and_expired_flyer():
         "leche entera", chains=("Dia",), session=FakeSession(), as_of=date(2026, 12, 23)
     )
     assert all(offer["supermarket"] == "Dia" for offer in result["offers"])
+
+
+def test_offer_with_promotion_conditions_requires_review():
+    class ConditionalResponse(FakeResponse):
+        def json(self):
+            payload = super().json()
+            payload["offers"][0]["conditions"] = "3x2"
+            return payload
+
+    class ConditionalSession(FakeSession):
+        def get(self, url, **kwargs):
+            self.kwargs = kwargs
+            return ConditionalResponse()
+
+    result = fetch_flyer_offers(
+        "leche entera", city="Valencia", session=ConditionalSession(),
+        as_of=date(2026, 12, 23),
+    )
+    assert result["offers"][0]["review_required"] is True
