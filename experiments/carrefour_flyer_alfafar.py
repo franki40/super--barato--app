@@ -73,6 +73,25 @@ def extract_page(html: str, page_no: int, url: str) -> list[dict]:
     soup = BeautifulSoup(html, "html.parser")
     text = soup.get_text("\n", strip=True)
     lines = [re.sub(r"\s+", " ", line).strip() for line in text.splitlines() if line.strip()]
+    # Eliminar navegación y pie de página: contiene preguntas globales como
+    # "¿Hay 3x2 o 2x1?" que no son promociones de cada producto.
+    footer_markers = (
+        "Pregunta sobre este folleto",
+        "Resúmenes, mejores ofertas y productos",
+        "Pregúntame sobre las ofertas",
+        "Resúmeme las mejores ofertas",
+        "¿Cuál es el chollo de la semana?",
+        "¿Hay 3x2 o 2x1?",
+        "Compáralo con otro súper",
+        "Enviar Comentarios del folleto",
+        "Todavía no hay comentarios",
+        "Ver más Ir al foro",
+        "Normas de la comunidad",
+    )
+    for index, line in enumerate(lines):
+        if any(marker.casefold() in line.casefold() for marker in footer_markers):
+            lines = lines[:index]
+            break
     try:
         start = next(i for i, line in enumerate(lines) if "Productos y precios leídos automáticamente" in line)
         lines = lines[start + 1:]
@@ -102,6 +121,8 @@ def extract_page(html: str, page_no: int, url: str) -> list[dict]:
                     "productos y precios", "ver ficha", "carrefour.es",
                     "en esta pagina", "folleto carrefour", "publicidad",
                     "página del folleto", "productos en esta página",
+                    "ofertas de carne y pescado", "fruta, verdura y lácteos",
+                    "hay 3x2 o 2x1", "compáralo con otro súper",
                 )):
                     candidates.append(clean)
         names = list(dict.fromkeys(candidates))
