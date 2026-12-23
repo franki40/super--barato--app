@@ -5,7 +5,8 @@ simular disponibilidad en una sucursal concreta.
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 from typing import Any
 
 import requests
@@ -20,6 +21,7 @@ def fetch_flyer_offers(
     city: str = "Valencia",
     chains: tuple[str, ...] | None = None,
     session: Any = requests,
+    as_of: date | None = None,
 ) -> dict[str, Any]:
     """Consulta ofertas de folleto vigentes y conserva fuente/atribución."""
     selected = tuple(chain for chain in (chains or tuple(SUPPORTED_CHAINS))
@@ -41,7 +43,7 @@ def fetch_flyer_offers(
     )
     response.raise_for_status()
     payload = response.json()
-    today = date.today().isoformat()
+    today = (as_of or datetime.now(ZoneInfo("Europe/Madrid")).date()).isoformat()
     offers = []
 
     for raw in payload.get("offers", []):
