@@ -36,7 +36,8 @@ QUERIES = {
     "cafe molido": ("cafe", "molido"),
     "pollo": ("pollo",),
     "tomate": ("tomate",),
-    "platano": ("platano", "banana"),
+    "platano": ("platano",),
+    "banana": ("banana",),
     "manzana": ("manzana",),
     "yogur": ("yogur",),
     "queso": ("queso",),
@@ -46,6 +47,80 @@ QUERIES = {
 }
 PRICE_RE = re.compile(r"(?<!\d)(\d{1,3}[,.]\d{2})\s*€")
 DATE_RE = re.compile(r"\b(\d{1,2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(20\d{2})\b")
+
+UNIT_PRICE_RE = re.compile(
+    r"(?<!\d)(\d{1,3}[,.]\d{2})\s*(?:€\s*)?/\s*(kg|k|l)\b",
+    re.I,
+)
+
+
+def extract_tile_unit_price_candidates(tile_text: str, *, page: int, tile: dict, source_url: str) -> list[dict]:
+    """Extrae €/kg o €/L solo si nombre y precio aparecen próximos en el OCR."""
+    lines = [re.sub(r"\s+", " ", line).strip() for line in tile_text.splitlines() if line.strip()]
+    tile_norm = norm(tile_text)
+    matched_queries = [
+        query for query, terms in QUERIES.items()
+        if all(norm(term) in tile_norm for term in terms)
+    ]
+    if len(matched_queries) != 1:
+        return []
+
+    matches = list(UNIT_PRICE_RE.finditer(tile_text))
+    unique = {(m.group(1).replace(",", "."), m.group(2).lower()) for m in matches}
+    if len(unique) != 1:
+        return []
+    price, unit = next(iter(unique))
+    unit = "kg" if unit in {"kg", "k"} else "L"
+
+    query = matched_queries[0]
+    query_terms = [norm(term) for term in QUERIES[query]]
+    name_lines = [
+        (index, line) for index, line in enumerate(lines)
+        if all(term in norm(line) for term in query_terms)
+        and not UNIT_PRICE_RE.search(line)
+    ]
+    price_line_indexes = [
+        index for index, line in enumerate(lines)
+        if UNIT_PRICE_RE.search(line)
+    ]
+    if not name_lines or not price_line_indexes:
+        return []
+
+    pairs = sorted(
+        (abs(name_index - price_index), name_index, name_line, price_index)
+        for name_index, name_line in name_lines
+        for price_index in price_line_indexes
+    )
+    line_distance, name_index, name_candidate, price_line_index = pairs[0]
+    if line_distance > 2:
+        return []
+    meaningful_tokens = [
+        token for token in re.findall(r"[a-z0-9]+", norm(name_candidate))
+        if len(token) > 2
+    ]
+    if len(set(meaningful_tokens)) < 2:
+        return []
+
+    return [{
+        "page": page,
+        "tile_row": tile.get("row"),
+        "tile_column": tile.get("column"),
+        "query_category": query,
+        "product_name_candidate": name_candidate[:180],
+        "name_line_index": name_index,
+        "price_line_index": price_line_index,
+        "ocr_line_distance": line_distance,
+        "displayed_price_per_unit": float(price),
+        "price_per_unit_unit": unit,
+        "raw_tile_ocr": tile_text[:900],
+        "source_url": source_url,
+        "identity_status": "category_only_ocr_candidate",
+        "unit_price_status": "single_unit_price_token_adjacent_to_name",
+        "review_required": True,
+        "store_price_verified": False,
+        "stock_verified": False,
+    }]
+
 
 
 def norm(value: str) -> str:
@@ -66,6 +141,7 @@ def main():
         "status": "not_started",
         "pages": [],
         "candidate_matches": [],
+        "unit_price_candidates": [],
         "validity_dates_found": [],
         "store_price_verified": False,
         "policy": "El folleto se usa como fuente de candidatos. No se asigna a tienda física ni al comparador hasta verificar vigencia, producto, unidad, promoción y aplicación a la tienda.",
@@ -121,6 +197,12 @@ def main():
                         "ocr_preview": tile_text[:1100],
                     })
             text = "\n".join(tile_texts)
+            for tile_record, tile_text in zip(tile_records, tile_texts):
+                report["unit_price_candidates"].extend(
+                    extract_tile_unit_price_candidates(
+                        tile_text, page=page_no, tile=tile_record, source_url=url
+                    )
+                )
             clean_lines = [re.sub(r"\s+", " ", x).strip() for x in text.splitlines() if x.strip()]
             dates = ["/".join(m.groups()) for m in DATE_RE.finditer(text)]
             report["validity_dates_found"].extend(dates)
