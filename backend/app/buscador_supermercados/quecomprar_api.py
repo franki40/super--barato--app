@@ -50,12 +50,15 @@ def fetch_flyer_offers(
         chain = raw.get("store")
         price = raw.get("price_eur")
         unit_price = raw.get("unit_price_eur")
+        valid_from = raw.get("valid_from")
         valid_until = raw.get("valid_until")
         if chain not in selected or not raw.get("name") or not raw.get("url"):
             continue
         if not isinstance(price, (int, float)) or price <= 0:
             continue
         if not isinstance(unit_price, (int, float)) or unit_price <= 0:
+            continue
+        if valid_from and valid_from > today:
             continue
         if valid_until and valid_until < today:
             continue
@@ -78,8 +81,13 @@ def fetch_flyer_offers(
             "price_per_unit_unit": raw.get("unit_price_per"),
             "url": raw["url"],
             "image_url": raw.get("image_url"),
-            "valid_from": raw.get("valid_from"),
+            "valid_from": valid_from,
             "valid_until": valid_until,
+            "flyer_edition": raw.get("flyer_edition"),
+            "distance_km": nearest.get("distance_km"),
+            "nearby_store_verified": raw.get("availability") == "verified_nearby" and bool(nearest),
+            "review_required": bool(raw.get("price_doubt")),
+            "availability_note": "La tienda cercana está localizada; las existencias del producto no están verificadas.",
             "conditions": raw.get("conditions"),
             "requires_loyalty_card": raw.get("requires_loyalty_card", False),
             "price_doubt": raw.get("price_doubt"),
