@@ -9,6 +9,8 @@ from pathlib import Path
 
 import fitz
 import requests
+import pytesseract
+from PIL import Image
 
 POSTAL_CODE = "46001"
 STORE_ID = "1671"
