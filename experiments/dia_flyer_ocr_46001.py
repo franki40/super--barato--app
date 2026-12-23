@@ -63,6 +63,19 @@ def main() -> None:
         "policy": "El folleto de cadena no demuestra stock en la tienda concreta. No publicar como precio local sin validar producto, unidad, promoción, vigencia y disponibilidad.",
     }
     try:
+        # Descubrir los enlaces PDF publicados actualmente por DIA, sin adivinar IDs.
+        probes = []
+        for page_url in (STORE_PAGE, "https://www.dia.es/tiendas/folletos?t=895"):
+            probe = requests.get(page_url, headers=HEADERS, timeout=30)
+            ids = list(dict.fromkeys(re.findall(r"/download-resources/folleto-pdf/(\\d+)", probe.text)))
+            probes.append({
+                "url": page_url,
+                "http_status": probe.status_code,
+                "html_bytes": len(probe.content),
+                "pdf_ids": ids,
+                "mentions_expected_dates": ("23" in probe.text and "29" in probe.text),
+            })
+        report["official_page_probes"] = probes
         response = requests.get(PDF_URL, headers=HEADERS, timeout=45)
         response.raise_for_status()
         if not response.content.startswith(b"%PDF"):
