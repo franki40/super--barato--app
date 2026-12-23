@@ -1,0 +1,21 @@
+name: Experimento adaptador folleto Charter Valencia
+
+on:
+  pull_request:
+    paths:
+      - "backend/app/buscador_supermercados/charter_flyer.py"
+      - "backend/tests/test_charter_flyer_adapter.py"
+      - ".github/workflows/charter-flyer-adapter-check.yml"
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Comprobar sintaxis y pruebas
+        run: |
+          python -m compileall -q backend/app/buscador_supermercados/charter_flyer.py backend/tests/test_charter_flyer_adapter.py
+          python -m unittest backend.tests.test_charter_flyer_adapter -v
