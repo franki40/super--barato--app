@@ -11,6 +11,7 @@ on:
 jobs:
   checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -26,6 +27,7 @@ jobs:
           python -m compileall -q experiments/carrefour_flyer_alfafar.py backend/tests/test_carrefour_flyer_extractor.py
           python -m unittest backend.tests.test_carrefour_flyer_extractor -v
       - name: Ejecutar extracción pública del folleto y OCR
+        timeout-minutes: 14
         run: python experiments/carrefour_flyer_alfafar.py
       - name: Publicar informe experimental
         uses: actions/upload-artifact@v4
