@@ -51,6 +51,36 @@ class CarrefourFlyerExtractorTests(unittest.TestCase):
         self.assertEqual(offers[0]["unit_size"], "1 kg")
 
 
+    def test_pack_count_after_volume_is_included_in_unit_price(self):
+        html = """
+        <html><body>
+          <p>Productos y precios leídos automáticamente de la página 48 del folleto.</p>
+          <p>Cerveza MAHOU Clásica Lata 33 cl Pack 12 unidades</p>
+          <p>9,72 €</p>
+          <a>Ver ficha e histórico →</a>
+        </body></html>
+        """
+        offers = extract_page(html, 48, "https://example.test/page/48")
+        self.assertEqual(len(offers), 1)
+        self.assertEqual(offers[0]["unit_size"], "3.96 L")
+        self.assertEqual(offers[0]["price_per_unit"], 2.4545)
+        self.assertEqual(offers[0]["price_per_unit_unit"], "L")
+
+    def test_pack_count_before_volume_is_included_in_unit_price(self):
+        html = """
+        <html><body>
+          <p>Productos y precios leídos automáticamente de la página 34 del folleto.</p>
+          <p>Atún en aceite Carrefour Classic Pack 8 unidades 52 g</p>
+          <p>6,59 €</p>
+          <a>Ver ficha e histórico →</a>
+        </body></html>
+        """
+        offers = extract_page(html, 34, "https://example.test/page/34")
+        self.assertEqual(len(offers), 1)
+        self.assertEqual(offers[0]["unit_size"], "0.416 kg")
+        self.assertEqual(offers[0]["price_per_unit"], 15.8413)
+        self.assertEqual(offers[0]["price_per_unit_unit"], "kg")
+
     def test_ignores_page_navigation_and_global_promotion_prompt(self):
         html = """
         <html><body>
