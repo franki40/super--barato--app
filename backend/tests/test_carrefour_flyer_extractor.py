@@ -85,9 +85,13 @@ class CarrefourFlyerExtractorTests(unittest.TestCase):
         offers = [{
             "product_name_candidate": "Turrón SUCHARD 230 g",
             "price_eur": 4.90,
+            "price_per_unit": 21.3043,
+            "price_per_unit_unit": "kg",
         }, {
             "product_name_candidate": "Gambón 20/30 piezas por kg",
             "price_eur": 8.89,
+            "price_per_unit": 8.89,
+            "price_per_unit_unit": "kg",
         }]
         lines = [
             {"text": "Turron SUCHARD 230 g", "top": 340, "left": 580},
@@ -99,7 +103,9 @@ class CarrefourFlyerExtractorTests(unittest.TestCase):
         attach_image_promotions(offers, lines)
         self.assertEqual(offers[0]["promotion"]["type"], "3x2")
         self.assertEqual(offers[0]["promotion"]["minimum_quantity"], 3)
-        self.assertEqual(offers[0]["effective_price_per_unit"], 3.2667)
+        self.assertEqual(offers[0]["effective_price"], 3.2667)
+        self.assertEqual(offers[0]["effective_price_per_unit"], 14.2029)
+        self.assertEqual(offers[0]["effective_price_per_unit_unit"], "kg")
         self.assertNotIn("promotion", offers[1])
 
     def test_image_ocr_does_not_attach_distant_promotion(self):
