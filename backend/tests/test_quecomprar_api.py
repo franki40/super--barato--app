@@ -104,7 +104,7 @@ def test_simple_three_for_two_promotion_is_calculated_without_manual_review():
     assert round(result["offers"][0]["price_per_unit"], 2) == 0.63
 
 
-def _offer_with_conditions(conditions, price=4.99, unit_price=4.99, name="Leche entera 1 l", size="1 l"):
+def _offer_with_conditions(conditions, price=4.99, unit_price=4.99, name="Leche entera 1 l", size="1 l", unit="l"):
     class Response(FakeResponse):
         def json(self):
             payload = super().json()
@@ -114,6 +114,7 @@ def _offer_with_conditions(conditions, price=4.99, unit_price=4.99, name="Leche 
                 "size": size,
                 "price_eur": price,
                 "unit_price_eur": unit_price,
+                "unit_price_per": unit,
                 "conditions": conditions,
             })
             return payload
@@ -188,7 +189,7 @@ def test_multipack_unit_price_is_corrected_when_api_uses_single_piece_size():
     offer = _offer_with_conditions(
         None, price=1.99, unit_price=18.09,
         name="Danone Yogur griego Proteína 110 g Pack 4 unidades",
-        size="110 g",
+        size="110 g", unit="kg",
     )
     assert round(offer["price_per_unit"], 2) == 4.52
     assert offer["package_count"] == 4
@@ -208,6 +209,6 @@ def test_multipack_unit_price_is_not_double_corrected_when_api_already_uses_pack
 def test_multipack_with_no_parseable_size_requires_review():
     offer = _offer_with_conditions(
         None, price=1.99, unit_price=4.52,
-        name="Yogur pack 4 unidades", size="Pack 4 unidades",
+        name="Yogur pack 4 unidades", size="Pack 4 unidades", unit="kg",
     )
     assert offer["review_required"] is True
