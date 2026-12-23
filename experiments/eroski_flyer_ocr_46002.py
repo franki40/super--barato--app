@@ -55,7 +55,8 @@ UNIT_PRICE_RE = re.compile(
 
 
 def extract_tile_unit_price_candidates(tile_text: str, *, page: int, tile: dict, source_url: str) -> list[dict]:
-    """Extrae solo €/kg o €/L inequívocos de una zona OCR con una categoría única."""
+    """Extrae €/kg o €/L solo si nombre y precio aparecen próximos en el OCR."""
+    lines = [re.sub(r"\s+", " ", line).strip() for line in tile_text.splitlines() if line.strip()]
     tile_norm = norm(tile_text)
     matched_queries = [
         query for query, terms in QUERIES.items()
@@ -63,39 +64,62 @@ def extract_tile_unit_price_candidates(tile_text: str, *, page: int, tile: dict,
     ]
     if len(matched_queries) != 1:
         return []
+
     matches = list(UNIT_PRICE_RE.finditer(tile_text))
     unique = {(m.group(1).replace(",", "."), m.group(2).lower()) for m in matches}
     if len(unique) != 1:
         return []
     price, unit = next(iter(unique))
     unit = "kg" if unit in {"kg", "k"} else "L"
+
     query = matched_queries[0]
-    lines = [re.sub(r"\s+", " ", line).strip() for line in tile_text.splitlines() if line.strip()]
     query_terms = [norm(term) for term in QUERIES[query]]
     name_lines = [
-        line for line in lines
+        (index, line) for index, line in enumerate(lines)
         if all(term in norm(line) for term in query_terms)
         and not UNIT_PRICE_RE.search(line)
     ]
-    name_candidate = max(name_lines, key=len)[:180] if name_lines else None
+    price_line_indexes = [
+        index for index, line in enumerate(lines)
+        if UNIT_PRICE_RE.search(line)
+    ]
+    if not name_lines or not price_line_indexes:
+        return []
+
+    pairs = sorted(
+        (abs(name_index - price_index), name_index, name_line, price_index)
+        for name_index, name_line in name_lines
+        for price_index in price_line_indexes
+    )
+    line_distance, name_index, name_candidate, price_line_index = pairs[0]
+    if line_distance > 2:
+        return []
+    meaningful_tokens = [
+        token for token in re.findall(r"[a-z0-9]+", norm(name_candidate))
+        if len(token) > 2
+    ]
+    if len(set(meaningful_tokens)) < 2:
+        return []
+
     return [{
         "page": page,
         "tile_row": tile.get("row"),
         "tile_column": tile.get("column"),
         "query_category": query,
-        "product_name_candidate": name_candidate,
+        "product_name_candidate": name_candidate[:180],
+        "name_line_index": name_index,
+        "price_line_index": price_line_index,
+        "ocr_line_distance": line_distance,
         "displayed_price_per_unit": float(price),
         "price_per_unit_unit": unit,
         "raw_tile_ocr": tile_text[:900],
         "source_url": source_url,
         "identity_status": "category_only_ocr_candidate",
-        "unit_price_status": "single_unit_price_token_in_tile",
+        "unit_price_status": "single_unit_price_token_adjacent_to_name",
         "review_required": True,
         "store_price_verified": False,
         "stock_verified": False,
     }]
-
-
 
 
 
