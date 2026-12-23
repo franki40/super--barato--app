@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+from io import BytesIO
 import time
 import unicodedata
 from datetime import datetime
@@ -14,6 +15,9 @@ from pathlib import Path
 
 import requests
 from bs4 import BeautifulSoup
+from PIL import Image
+import pytesseract
+from pytesseract import Output
 
 POSTAL_CODE = "46910"
 # La ruta oficial /0001/folletos.e está enlazada desde la ficha de Alfafar,
@@ -182,6 +186,98 @@ def extract_page(html: str, page_no: int, url: str) -> list[dict]:
 
 
 
+
+def ocr_image_lines(image_bytes: bytes) -> list[dict]:
+    """Devuelve líneas OCR con coordenada vertical para asociar promociones."""
+    image = Image.open(BytesIO(image_bytes)).convert("RGB")
+    data = pytesseract.image_to_data(
+        image, lang="spa+eng", config="--psm 6", output_type=Output.DICT
+    )
+    grouped: dict[tuple[int, int, int], list[tuple[str, int, int]]] = {}
+    for i, raw in enumerate(data["text"]):
+        word = str(raw).strip()
+        if not word:
+            continue
+        key = (data["block_num"][i], data["par_num"][i], data["line_num"][i])
+        grouped.setdefault(key, []).append((
+            word, int(data["top"][i]), int(data["left"][i])
+        ))
+    lines = []
+    for words in grouped.values():
+        lines.append({
+            "text": " ".join(item[0] for item in words),
+            "top": round(sum(item[1] for item in words) / len(words)),
+            "left": min(item[2] for item in words),
+        })
+    return sorted(lines, key=lambda item: (item["top"], item["left"]))
+
+
+def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> None:
+    """Asocia una promoción solo si nombre y distintivo aparecen próximos en la imagen."""
+    promo_lines = [
+        line for line in ocr_lines
+        if re.search(
+            r"\b3\s*[x×]\s*2\b|\b2\s*[x×]\s*1\b|2ª\s*unidad|segunda\s*unidad",
+            norm(str(line.get("text", ""))),
+            re.I,
+        )
+    ]
+    if not promo_lines:
+        return
+    for offer in offers:
+        name_tokens = {
+            token for token in re.findall(r"[a-z0-9]+", norm(offer["product_name_candidate"]))
+            if len(token) > 2 and token not in {"carrefour", "extra", "classic", "mercado"}
+        }
+        if not name_tokens:
+            continue
+        matching_names = []
+        for line in ocr_lines:
+            tokens = set(re.findall(r"[a-z0-9]+", norm(str(line.get("text", "")))))
+            overlap = len(name_tokens & tokens)
+            if overlap:
+                matching_names.append((overlap / len(name_tokens), overlap, line))
+        if not matching_names:
+            continue
+        matching_names.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        name_score, _, name_line = matching_names[0]
+        if name_score < 0.25:
+            continue
+        nearest = min(promo_lines, key=lambda line: abs(int(line["top"]) - int(name_line["top"])))
+        distance = abs(int(nearest["top"]) - int(name_line["top"]))
+        if distance > 260:
+            continue
+        promo_text = " ".join(
+            str(line["text"]) for line in ocr_lines
+            if abs(int(line["top"]) - int(nearest["top"])) <= 95
+        )
+        promo_norm = norm(promo_text)
+        promotion = None
+        if re.search(r"\b3\s*[x×]\s*2\b", promo_norm):
+            promotion = {"type": "3x2", "minimum_quantity": 3, "effective_unit_factor": 2 / 3}
+        elif re.search(r"\b2\s*[x×]\s*1\b", promo_norm):
+            promotion = {"type": "2x1", "minimum_quantity": 2, "effective_unit_factor": 0.5}
+        else:
+            second = re.search(r"(?:2ª|segunda)\s*unidad.{0,30}?(\d{1,2})\s*%", promo_norm)
+            if second:
+                discount = int(second.group(1))
+                promotion = {
+                    "type": f"second_unit_{discount}_percent",
+                    "minimum_quantity": 2,
+                    "effective_unit_factor": 1 - discount / 200,
+                }
+        if not promotion:
+            continue
+        offer["promotion"] = promotion
+        offer["effective_price_per_unit"] = round(
+            float(offer["price_eur"]) * promotion["effective_unit_factor"], 4
+        )
+        offer["promotion_evidence"] = promo_text[:500]
+        offer["promotion_source"] = "flyer_image_ocr"
+        offer["promotion_review_required"] = True
+
+
+
 def probe_official_store_flyer(session: requests.Session) -> dict:
     """Comprueba la ruta pública oficial sin intentar sortear bloqueos."""
     try:
@@ -216,6 +312,8 @@ def main() -> None:
         "store_binding_verified": False,
         "stock_verified": False,
         "pages_read": 0,
+        "ocr_pages_processed": 0,
+        "ocr_errors": [],
         "structured_offers": [],
         "policy": (
             "Folleto público encontrado en directorios para Carrefour Alfafar; "
@@ -236,7 +334,24 @@ def main() -> None:
                 break
             response.raise_for_status()
             report["pages_read"] += 1
-            report["structured_offers"].extend(extract_page(response.text, page_no, url))
+            page_offers = extract_page(response.text, page_no, url)
+            image_url = (
+                f"https://radarsuper.com/img/s/chain-leaflets/carrefour/7930/"
+                f"page-{page_no:03d}.jpg?quality=80&width=1200"
+            )
+            try:
+                image_response = session.get(image_url, timeout=18)
+                image_response.raise_for_status()
+                ocr_lines = ocr_image_lines(image_response.content)
+                attach_image_promotions(page_offers, ocr_lines)
+                report["ocr_pages_processed"] += 1
+            except Exception as ocr_exc:
+                report["ocr_errors"].append({
+                    "page": page_no,
+                    "error_type": type(ocr_exc).__name__,
+                    "error": str(ocr_exc)[:180],
+                })
+            report["structured_offers"].extend(page_offers)
             time.sleep(0.12)
         report["status"] = (
             "structured_flyer_candidates_review_required"
