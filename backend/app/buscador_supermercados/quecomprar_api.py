@@ -48,7 +48,7 @@ def _promotion_factor(conditions: str | None) -> tuple[float, bool, str | None]:
         return 1.0, False, None
     text = _normalise_text(conditions)
     text = re.sub(
-        r"\b(?:chequeahorro|cheque ahorro|\\d+\\s+puntos? extra|puntos? extra|acumula|proximo cheque|cashback|saldo futuro)\b.*?(?=,\s*(?:el\s*(?:kg|kilo|litro|l)|la unidad sale)\b|$)",
+        r"\b(?:chequeahorro|cheque ahorro|\d+\s+puntos? extra|puntos? extra|acumula|proximo cheque|cashback|saldo futuro)\b.*?(?=,\s*(?:el\s*(?:kg|kilo|litro|l)|la unidad sale)\b|$)",
         " ", text,
     )
     rules: list[tuple[float, str]] = []
