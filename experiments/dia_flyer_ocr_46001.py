@@ -67,7 +67,7 @@ def main() -> None:
         probes = []
         for page_url in (STORE_PAGE, "https://www.dia.es/tiendas/folletos?t=895"):
             probe = requests.get(page_url, headers=HEADERS, timeout=30)
-            ids = list(dict.fromkeys(re.findall(r"/download-resources/folleto-pdf/(\\d+)", probe.text)))
+            ids = list(dict.fromkeys(re.findall(r"/download-resources/folleto-pdf/(\d+)", probe.text)))
             probes.append({
                 "url": page_url,
                 "http_status": probe.status_code,
