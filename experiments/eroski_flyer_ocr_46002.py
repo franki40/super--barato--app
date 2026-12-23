@@ -113,9 +113,7 @@ def main():
                     right = min(width, int((col + 1) * width / 2 + width * 0.04))
                     lower = min(height, int((row + 1) * height / 3 + height * 0.04))
                     tile = enlarged.crop((left, upper, right, lower))
-                    block = pytesseract.image_to_string(tile, lang="spa+eng", config="--oem 1 --psm 6")
-                    sparse = pytesseract.image_to_string(tile, lang="spa+eng", config="--oem 1 --psm 11")
-                    tile_text = max((block, sparse), key=lambda value: len(value.strip()))
+                    tile_text = pytesseract.image_to_string(tile, lang="spa+eng", config="--oem 1 --psm 6")
                     tile_texts.append(tile_text)
                     tile_records.append({
                         "row": row + 1, "column": col + 1,
