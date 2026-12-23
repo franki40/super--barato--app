@@ -47,13 +47,13 @@ def _promotion_factor(conditions: str | None) -> tuple[float, bool, str | None]:
     if not conditions:
         return 1.0, False, None
     text = _normalise_text(conditions)
-    text = re.sub(r"[^,;]*\\b(?:chequeahorro|cheque ahorro|puntos? extra|acumula|proximo cheque|cashback|saldo futuro)[^,;]*", " ", text)
+    text = re.sub(r"[^,;]*\b(?:chequeahorro|cheque ahorro|puntos? extra|acumula|proximo cheque|cashback|saldo futuro)[^,;]*", " ", text)
     rules: list[tuple[float, str]] = []
-    if re.search(r"\\b3\\s*x\\s*2\\b|\\b3\\s*por\\s*2\\b", text):
+    if re.search(r"\b3\s*x\s*2\b|\b3\s*por\s*2\b", text):
         rules.append((2 / 3, "3x2"))
-    if re.search(r"\\b2\\s*x\\s*1\\b|\\b2\\s*por\\s*1\\b", text):
+    if re.search(r"\b2\s*x\s*1\b|\b2\s*por\s*1\b", text):
         rules.append((1 / 2, "2x1"))
-    second = re.search(r"(?:2\\s*(?:ª|a|da)?\\s*unidad|segunda unidad)\\s*[-–:]?\\s*(\\d{1,2})\\s*%", text)
+    second = re.search(r"(?:2\s*(?:ª|a|da)?\s*unidad|segunda unidad)\s*[-–:]?\s*(\d{1,2})\s*%", text)
     if second:
         discount = int(second.group(1))
         if discount > 100:
@@ -64,24 +64,24 @@ def _promotion_factor(conditions: str | None) -> tuple[float, bool, str | None]:
     if rules:
         remainder = text
         for pattern in (
-            r"\\b3\\s*x\\s*2\\b", r"\\b3\\s*por\\s*2\\b",
-            r"\\b2\\s*x\\s*1\\b", r"\\b2\\s*por\\s*1\\b",
-            r"(?:2\\s*(?:ª|a|da)?\\s*unidad|segunda unidad)\\s*[-–:]?\\s*\\d{1,2}\\s*%",
-            r"comprando\\s*\\d+\\s*(?:unidades?|packs?)?",
-            r"la unidad sale a\\s*[\\d,.]+\\s*€?",
+            r"\b3\s*x\s*2\b", r"\b3\s*por\s*2\b",
+            r"\b2\s*x\s*1\b", r"\b2\s*por\s*1\b",
+            r"(?:2\s*(?:ª|a|da)?\s*unidad|segunda unidad)\s*[-–:]?\s*\d{1,2}\s*%",
+            r"comprando\s*\d+\s*(?:unidades?|packs?)?",
+            r"la unidad sale a\s*[\d,.]+\s*€?",
             r"descuento", r"combina", r"unidades?", r"pack",
         ):
             remainder = re.sub(pattern, " ", remainder)
-        if re.sub(r"[\\s,;.€-]", "", remainder):
+        if re.sub(r"[\s,;.€-]", "", remainder):
             return 1.0, True, None
         return rules[0][0], False, rules[0][1]
     unit_statement = re.search(
-        r"(?:el\\s*)?(?:kg|kilo|litro|l)\\s+(?:sale\\s+a|sale\\s+por|a)\\s*([\\d.,]+)\\s*€?",
+        r"(?:el\s*)?(?:kg|kilo|litro|l)\s+(?:sale\s+a|sale\s+por|a)\s*([\d.,]+)\s*€?",
         text,
     )
     if unit_statement:
         return 1.0, False, f"precio unitario anunciado: {unit_statement.group(1)}"
-    if re.sub(r"[\\s,;.€-]", "", text):
+    if re.sub(r"[\s,;.€-]", "", text):
         return 1.0, True, None
     return 1.0, False, None
 
@@ -91,7 +91,7 @@ def _announced_unit_price(conditions: str | None) -> float | None:
         return None
     text = _normalise_text(conditions)
     match = re.search(
-        r"(?:el\\s*)?(?:kg|kilo|litro|l)\\s+(?:sale\\s+a|sale\\s+por|a)\\s*([\\d.,]+)\\s*€?",
+        r"(?:el\s*)?(?:kg|kilo|litro|l)\s+(?:sale\s+a|sale\s+por|a)\s*([\d.,]+)\s*€?",
         text,
     )
     return _parse_euro_amount(match.group(1)) if match else None
