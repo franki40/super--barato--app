@@ -50,6 +50,23 @@ class CarrefourFlyerExtractorTests(unittest.TestCase):
         self.assertEqual(offers[0]["price_per_unit"], 8.89)
         self.assertEqual(offers[0]["unit_size"], "1 kg")
 
+
+    def test_ignores_page_navigation_and_global_promotion_prompt(self):
+        html = """
+        <html><body>
+          <p>Productos y precios leídos automáticamente de la página 67 del folleto.</p>
+          <p>Silla plegable Carrefour Home 14,99 €</p>
+          <p>Pack 8 platos decorados Smart 23 cm 3,69 €</p>
+          <p>Pregunta sobre este folleto de Carrefour</p>
+          <p>Ofertas de carne y pescado</p>
+          <p>Fruta, verdura y lácteos</p>
+          <p>¿Hay 3x2 o 2x1?</p>
+          <p>Compáralo con otro súper</p>
+        </body></html>
+        """
+        offers = extract_page(html, 67, "https://example.test/page/67")
+        self.assertEqual(offers, [])
+
     def test_keeps_three_for_two_minimum_quantity(self):
         html = """
         <html><body>
