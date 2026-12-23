@@ -73,20 +73,32 @@ def extract_structured_offers(report: dict) -> list[dict]:
             clean = [x for x in block if x.casefold() not in ignored]
             if not clean:
                 continue
-            # Descarta encabezados, navegación y avisos que no son fichas.
+            # Solo acepta bloques con un único nombre de producto reconocible.
+            # Las páginas incluyen cabeceras, navegación y a veces varias fichas juntas;
+            # si aparecen dos productos en el mismo bloque, se descarta para no cruzar precios.
+            product_hint = re.compile(
+                r"\\b(?:leche|huevos?|aceite|arroz|pasta|cafe|pollo|pechuga|tomate|"
+                r"platano|banana|manzana|yogur|queso|atun|agua|azucar|aceitunas?|"
+                r"cerveza|vino|sidra|tostas?|tagliatelle|salami|jamon|cava|fanta|"
+                r"chocolate|patatas?|pescado|salmon|gambon|langostino|"
+                r"\\d+\\s?(?:g|kg|ml|cl|l|ud|uds|unidades?)\\b)",
+                re.I,
+            )
             title_candidates = [
                 x for x in clean
-                if not re.fullmatch(r"\d+", x)
+                if len(x) >= 8
+                and product_hint.search(norm(x))
                 and not any(token in norm(x) for token in (
-                    "del folleto", "en folleto", "mismo precio que",
-                    "precio habitual", "carrefour.es", "esta pagina",
-                    "avísame", "avisa cuando", "tu correo", "politica de privacidad"
+                    "carrefour.es", "esta pagina", "avisa cuando",
+                    "tu correo", "politica de privacidad", "ver mas"
                 ))
-                and len(x) >= 8
+                and not PRICE_RE.search(x)
             ]
-            if not title_candidates:
+            # Evita asociar el precio de una ficha con otro producto del mismo bloque.
+            unique_titles = list(dict.fromkeys(title_candidates))
+            if len(unique_titles) != 1:
                 continue
-            product_name = title_candidates[-1] if len(title_candidates) > 1 and title_candidates[0].casefold() == "del folleto." else title_candidates[0]
+            product_name = unique_titles[0]
             block_text = " ".join(clean)
 
             promo = re.search(r"En folleto\s+(\d{1,2}[,.]\d{2})\s*€", block_text, re.I)
