@@ -20,6 +20,15 @@ class EroskiUnitPriceCandidateTests(unittest.TestCase):
         self.assertEqual(result[0]["price_per_unit_unit"], "L")
         self.assertTrue(result[0]["review_required"])
 
+    def test_banana_alias_is_detected_without_requiring_platano_word(self):
+        result = extract_tile_unit_price_candidates(
+            "Banana de Canarias 1,89 €/kg",
+            page=6, tile=self.tile(), source_url="https://example.test/page6",
+        )
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["query_category"], "banana")
+        self.assertEqual(result[0]["displayed_price_per_unit"], 1.89)
+
     def test_rejects_multiple_unit_prices_in_same_tile(self):
         result = extract_tile_unit_price_candidates(
             "Aceite de oliva 7,39 €/L\nAceite de girasol 2,10 €/L",
