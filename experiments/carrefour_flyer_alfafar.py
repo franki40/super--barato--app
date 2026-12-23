@@ -222,24 +222,21 @@ def ocr_image_lines(image_bytes: bytes) -> list[dict]:
     return sorted(lines, key=lambda item: (item["top"], item["left"]))
 
 
-def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> None:
-    """Asocia cada distintivo a un único producto por proximidad bidimensional."""
+def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> dict:
+    """Asocia distintivos a una sola oferta y devuelve diagnóstico auditable."""
     promo_lines = []
     for line in ocr_lines:
         text = norm(str(line.get("text", "")))
-        if len(text) > 55 or re.search(r"chequeahorro|acumul|proximo cheque", text):
+        if len(text) > 70 or re.search(r"chequeahorro|acumul|proximo cheque", text):
             continue
         if re.search(r"\b3\s*[x×]\s*2\b|\b2\s*[x×]\s*1\b|2ª\s*unidad|segunda\s*unidad", text, re.I):
             promo_lines.append(line)
-    if not promo_lines:
-        return
 
     def distance(left: dict, right: dict) -> float:
         dy = int(left["top"]) - int(right["top"])
         dx = int(left["left"]) - int(right["left"])
         return (dx * dx + dy * dy) ** 0.5
 
-    # Encontrar la línea OCR que mejor identifica cada producto.
     identified = []
     for offer in offers:
         name_tokens = {
@@ -255,31 +252,76 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> None:
         if not matches:
             continue
         matches.sort(key=lambda item: (item[0], item[1]), reverse=True)
-        score, _, name_line = matches[0]
+        score, overlap, name_line = matches[0]
         if score >= 0.25:
-            identified.append((offer, name_line))
+            identified.append((offer, name_line, score, overlap))
 
-    # Un distintivo solo puede pertenecer al producto cuya línea identificativa
-    # esté más cerca. Así se evita reutilizar el mismo 3x2 para dos tarjetas.
-    for offer, name_line in identified:
-        nearest = min(promo_lines, key=lambda line: distance(line, name_line))
-        own_distance = distance(nearest, name_line)
-        if own_distance > 150:
+    diagnostics = {
+        "offer_count": len(offers),
+        "promo_lines": promo_lines[:20],
+        "identified_products": [
+            {
+                "name": offer.get("product_name_candidate"),
+                "name_line": name_line.get("text"),
+                "name_top": name_line.get("top"),
+                "name_left": name_line.get("left"),
+                "token_score": round(score, 3),
+                "token_overlap": overlap,
+            }
+            for offer, name_line, score, overlap in identified[:20]
+        ],
+        "assignments": [],
+    }
+
+    used_promo_lines = set()
+    for offer, name_line, score, overlap in identified:
+        if not promo_lines:
+            diagnostics["assignments"].append({
+                "product": offer.get("product_name_candidate"),
+                "status": "no_promotion_badge_detected",
+            })
             continue
-        competitors = [
+        ranked = sorted(
+            ((distance(line, name_line), idx, line) for idx, line in enumerate(promo_lines)),
+            key=lambda item: item[0],
+        )
+        nearest_distance, promo_idx, nearest = ranked[0]
+        competitor_distances = [
             distance(nearest, other_line)
-            for other_offer, other_line in identified if other_offer is not offer
+            for other_offer, other_line, _, _ in identified
+            if other_offer is not offer
         ]
-        if competitors and min(competitors) <= own_distance:
+        if promo_idx in used_promo_lines:
+            status = "badge_already_used"
+        elif nearest_distance > 260:
+            status = "badge_too_far"
+        elif competitor_distances and min(competitor_distances) <= nearest_distance:
+            status = "another_product_is_closer"
+        else:
+            status = "candidate_badge_assigned"
+
+        record = {
+            "product": offer.get("product_name_candidate"),
+            "name_line": name_line.get("text"),
+            "badge_line": nearest.get("text"),
+            "distance_px": round(nearest_distance, 1),
+            "badge_top": nearest.get("top"),
+            "badge_left": nearest.get("left"),
+            "status": status,
+        }
+        if status != "candidate_badge_assigned":
+            diagnostics["assignments"].append(record)
             continue
 
         promo_text = " ".join(
             str(line["text"]) for line in ocr_lines
-            if abs(int(line["top"]) - int(nearest["top"])) <= 55
-            and abs(int(line["left"]) - int(nearest["left"])) <= 150
+            if abs(int(line["top"]) - int(nearest["top"])) <= 75
+            and abs(int(line["left"]) - int(nearest["left"])) <= 260
         )
         promo_norm = norm(promo_text)
         if re.search(r"chequeahorro|acumul|proximo cheque", promo_norm):
+            record["status"] = "deferred_benefit_excluded"
+            diagnostics["assignments"].append(record)
             continue
 
         promotion = None
@@ -288,7 +330,7 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> None:
         elif re.search(r"\b2\s*[x×]\s*1\b", promo_norm):
             promotion = {"type": "2x1", "minimum_quantity": 2, "effective_unit_factor": 0.5}
         else:
-            second = re.search(r"(?:2ª|segunda)\s*unidad.{0,30}?(\d{1,2})\s*%", promo_norm)
+            second = re.search(r"(?:2ª|segunda)\s*unidad.{0,45}?(\d{1,2})\s*%", promo_norm)
             if second:
                 discount = int(second.group(1))
                 promotion = {
@@ -297,8 +339,12 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> None:
                     "effective_unit_factor": 1 - discount / 200,
                 }
         if not promotion:
+            record["status"] = "badge_context_has_no_supported_promotion"
+            record["context"] = promo_text[:300]
+            diagnostics["assignments"].append(record)
             continue
 
+        used_promo_lines.add(promo_idx)
         offer["promotion"] = promotion
         offer["effective_price"] = round(float(offer["price_eur"]) * promotion["effective_unit_factor"], 4)
         if offer.get("price_per_unit") is not None and offer.get("price_per_unit_unit"):
@@ -309,7 +355,15 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> None:
         offer["promotion_evidence"] = promo_text[:500]
         offer["promotion_source"] = "flyer_image_ocr"
         offer["promotion_review_required"] = True
+        record["status"] = "promotion_attached"
+        record["promotion"] = promotion
+        record["context"] = promo_text[:300]
+        diagnostics["assignments"].append(record)
 
+    diagnostics["promotion_count_attached"] = sum(
+        1 for offer in offers if offer.get("promotion")
+    )
+    return diagnostics
 
 def probe_official_store_flyer(session: requests.Session) -> dict:
     """Comprueba la ruta pública oficial sin intentar sortear bloqueos."""
@@ -348,6 +402,7 @@ def main() -> None:
         "ocr_pages_processed": 0,
         "ocr_pages_skipped_irrelevant": 0,
         "ocr_errors": [],
+        "promotion_ocr_diagnostics": [],
         "structured_offers": [],
         "policy": (
             "Folleto público encontrado en directorios para Carrefour Alfafar; "
@@ -384,7 +439,10 @@ def main() -> None:
                     image_response = session.get(image_url, timeout=18)
                     image_response.raise_for_status()
                     ocr_lines = ocr_image_lines(image_response.content)
-                    attach_image_promotions(grocery_offers, ocr_lines)
+                    page_diagnostics = attach_image_promotions(grocery_offers, ocr_lines)
+                    if page_diagnostics.get("promo_lines") or page_diagnostics.get("identified_products"):
+                        page_diagnostics["page"] = page_no
+                        report["promotion_ocr_diagnostics"].append(page_diagnostics)
                     report["ocr_pages_processed"] += 1
                 except Exception as ocr_exc:
                     report["ocr_errors"].append({
