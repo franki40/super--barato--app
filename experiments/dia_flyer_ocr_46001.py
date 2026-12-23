@@ -42,6 +42,7 @@ def extract_structured_offers(report: dict) -> list[dict]:
     offers = []
     pages_read = 0
     products_by_page = {}
+    ignored = {"del folleto.", "ver ficha e histórico →"}
     for page_no in range(1, 14):
         url = FLYER_PAGE_TEMPLATE.format(page=page_no)
         response = requests.get(url, headers=HEADERS, timeout=12)
@@ -50,56 +51,73 @@ def extract_structured_offers(report: dict) -> list[dict]:
         pages_read += 1
         soup = BeautifulSoup(response.text, "html.parser")
         text = soup.get_text("\n", strip=True)
+        lines = [re.sub(r"\s+", " ", x).strip() for x in text.splitlines() if x.strip()]
 
-        # Extrae por separado los nombres visibles de los productos de esa página.
-        # No se presupone que el orden coincida con los bloques de precios.
+        # RadarSuper presenta cada ficha de producto seguida por "Ver ficha e histórico".
+        # Se analiza cada bloque por separado para asociar título y precio del mismo producto.
         page_products = []
-        for heading in soup.find_all(["h2", "h3", "h4"]):
-            heading_text = re.sub(r"\s+", " ", heading.get_text(" ", strip=True))
-            if "productos en esta página" not in norm(heading_text):
-                continue
-            container = heading.parent
-            product_list = container.find("ul") if container else None
-            if product_list is None and container and container.parent:
-                product_list = container.parent.find("ul")
-            if product_list:
-                page_products = [
-                    re.sub(r"\s+", " ", item.get_text(" ", strip=True))
-                    for item in product_list.find_all("li")
-                    if item.get_text(" ", strip=True)
-                ]
-            break
-        products_by_page[str(page_no)] = page_products
-
-        marker = "Productos y precios leídos automáticamente de la página"
-        if marker not in text:
-            continue
-        section = text.split(marker, 1)[1]
-        for stop in ("Ir a DIA", "Ir a Carrefour", "Pregunta sobre este folleto", "Comentarios del folleto"):
-            if stop in section:
-                section = section.split(stop, 1)[0]
         page_offers = []
-        for line in (re.sub(r"\s+", " ", x).strip() for x in section.splitlines() if x.strip()):
-            prices = [m.group(1).replace(",", ".") for m in PRICE_RE.finditer(line)]
-            if prices and len(line) > 12:
-                page_offers.append({
-                    "page": page_no, "raw_offer": line[:500],
-                    "prices_eur": prices, "source_url": url,
-                    "review_required": True, "stock_verified": False,
-                })
+        blocks = []
+        current = []
+        for line in lines:
+            if line.casefold().startswith("ver ficha e histórico"):
+                if current:
+                    blocks.append(current)
+                current = []
+            else:
+                current.append(line)
+        if current:
+            blocks.append(current)
 
-        # Solo vincula producto-precio automáticamente si ambos bloques tienen
-        # exactamente el mismo número de elementos. En otro caso conserva la
-        # lista de nombres como contexto, sin inventar correspondencias.
-        if page_products and len(page_products) == len(page_offers):
-            for offer, product_name in zip(page_offers, page_products):
-                offer["product_name_candidate"] = product_name
-                offer["product_name_link_status"] = "count_aligned_review_required"
-        else:
-            for offer in page_offers:
-                offer["product_name_candidate"] = None
-                offer["product_names_on_page"] = page_products
-                offer["product_name_link_status"] = "unpaired_manual_review"
+        for block in blocks:
+            clean = [x for x in block if x.casefold() not in ignored]
+            if not clean:
+                continue
+            # Descarta encabezados, navegación y avisos que no son fichas.
+            title_candidates = [
+                x for x in clean
+                if not re.fullmatch(r"\d+", x)
+                and not any(token in norm(x) for token in (
+                    "del folleto", "en folleto", "mismo precio que",
+                    "precio habitual", "carrefour.es", "esta pagina",
+                    "avísame", "avisa cuando", "tu correo", "politica de privacidad"
+                ))
+                and len(x) >= 8
+            ]
+            if not title_candidates:
+                continue
+            product_name = title_candidates[-1] if len(title_candidates) > 1 and title_candidates[0].casefold() == "del folleto." else title_candidates[0]
+            block_text = " ".join(clean)
+
+            promo = re.search(r"En folleto\s+(\d{1,2}[,.]\d{2})\s*€", block_text, re.I)
+            same_price = re.search(r"Mismo precio que en tienda\s*\((\d{1,2}[,.]\d{2})\s*€", block_text, re.I)
+            if promo:
+                price = promo.group(1).replace(",", ".")
+                price_type = "flyer_promotion"
+            elif same_price:
+                price = same_price.group(1).replace(",", ".")
+                price_type = "same_as_store_price_reported"
+            else:
+                price_match = PRICE_RE.search(block_text)
+                if not price_match:
+                    continue
+                price = price_match.group(1).replace(",", ".")
+                price_type = "listed_price_review_required"
+
+            page_products.append(product_name)
+            page_offers.append({
+                "page": page_no,
+                "product_name_candidate": product_name,
+                "price_eur": price,
+                "price_type": price_type,
+                "raw_product_block": block_text[:900],
+                "source_url": url,
+                "product_price_link_status": "same_page_product_card_review_required",
+                "review_required": True,
+                "stock_verified": False,
+            })
+
+        products_by_page[str(page_no)] = page_products
         offers.extend(page_offers)
 
     report["structured_pages_read"] = pages_read
