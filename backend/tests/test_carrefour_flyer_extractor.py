@@ -168,6 +168,23 @@ class CarrefourFlyerExtractorTests(unittest.TestCase):
         self.assertEqual(offers[0]["promotion"]["type"], "3x2")
         self.assertNotIn("promotion", offers[1])
 
+    def test_one_promotion_badge_cannot_be_reused_by_two_offers(self):
+        offers = [{
+            "product_name_candidate": "Vino Ribera del Duero EMINA Roble 75 cl",
+            "price_eur": 9.90,
+        }, {
+            "product_name_candidate": "Vino Ribera del Duero PROTOS Crianza 75 cl",
+            "price_eur": 30.95,
+        }]
+        lines = [
+            {"text": "EMINA Roble 75 cl", "top": 300, "left": 180},
+            {"text": "PROTOS Crianza 75 cl", "top": 520, "left": 180},
+            {"text": "3x2", "top": 350, "left": 190},
+        ]
+        attach_image_promotions(offers, lines)
+        self.assertEqual(offers[0]["promotion"]["type"], "3x2")
+        self.assertNotIn("promotion", offers[1])
+
     def test_deferred_chequeahorro_is_not_an_immediate_discount(self):
         offers = [{
             "product_name_candidate": "Cerveza ALHAMBRA Tradicional Lata 33 cl",
