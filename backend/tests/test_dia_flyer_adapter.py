@@ -85,6 +85,17 @@ class DiaFlyerAdapterTests(unittest.TestCase):
             "flyer_outside_validity_or_invalid_period",
         )
 
+    def test_multiple_offers_on_same_page_get_unique_external_ids(self):
+        report = sample_report()
+        second = dict(report["structured_offers"][0])
+        second["product_name_candidate"] = "Otra promoción 500 g"
+        report["structured_offers"].append(second)
+        result = adapt_dia_flyer_report(
+            report, as_of=date(2026, 12, 23)
+        )
+        ids = [item["external_id"] for item in result["candidates"]]
+        self.assertEqual(len(ids), len(set(ids)))
+
     def test_wrong_store_id_is_rejected(self):
         report = sample_report()
         report["store_id"] = "9999"
