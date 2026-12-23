@@ -15,7 +15,7 @@ STORE_ID = "1671"
 STORE_ADDRESS = "Av. de l'Oest, 19, Valencia 46001"
 STORE_PAGE = "https://www.dia.es/tiendas/buscador-folletos/valencia/valencia/46001/1671"
 FLYER_PAGE = "https://www.kaufino.com/es/dia/dia-folleto-valido-a-partir-del-miercoles-16-12"
-PDF_URL = "https://folletosdia.es/FOLLETO/C-FS/AN_MLT108SIVACS_T108.pdf"
+PDF_URL = "https://www.dia.es/tiendas/download-resources/folleto-pdf/21537"
 OUT = Path("dia-flyer-ocr-46001.json")
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; SuperBaratoResearch/1.0)"}
 PRICE_RE = re.compile(r"(?<!\d)(\d{1,2}[,.]\d{2})\s*€")
@@ -57,7 +57,7 @@ def main() -> None:
         "pdf_pages": 0,
         "candidate_matches": [],
         "scope": "chain_flyer; store_stock_unverified",
-        "expected_validity": "2026-12-16/2026-12-22",
+        "expected_validity": "2026-12-23/2026-12-29",
         "policy": "El folleto de cadena no demuestra stock en la tienda concreta. No publicar como precio local sin validar producto, unidad, promoción, vigencia y disponibilidad.",
     }
     try:
@@ -72,9 +72,9 @@ def main() -> None:
         report["cover_text_preview"] = cover_text[:500]
         # Fail closed: never read a cached/old leaflet as if it were the current week.
         cover_norm = norm(cover_text)
-        if not (("16/12" in cover_norm or "16 / 12" in cover_norm)
-                and ("22/12" in cover_norm or "22 / 12" in cover_norm)):
-            raise RuntimeError("El PDF descargado no acredita la vigencia 16/12–22/12/2026; se descarta para evitar precios caducados.")
+        if not (("23/12" in cover_norm or "23 / 12" in cover_norm)
+                and ("29/12" in cover_norm or "29 / 12" in cover_norm)):
+            raise RuntimeError("El PDF descargado no acredita la vigencia 23/12–29/12/2026; se descarta para evitar precios caducados.")
         for page_index, page in enumerate(document):
             raw_text = page.get_text("text")
             if not raw_text.strip():
