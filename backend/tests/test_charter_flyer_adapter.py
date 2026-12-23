@@ -57,6 +57,13 @@ class CharterFlyerAdapterTests(unittest.TestCase):
         self.assertFalse(result["official_valencia_charter_flyer"])
         self.assertEqual(result["candidates"], [])
 
+    def test_external_mirror_cannot_masquerade_as_official_flyer(self):
+        report = self.report()
+        report["flyer_url"] = "https://radarsuper.com/charter/valencia.pdf"
+        result = adapt_charter_flyer_report(report, as_of=date(2026, 12, 23))
+        self.assertFalse(result["official_valencia_charter_flyer"])
+        self.assertEqual(result["candidates"], [])
+
     def test_deferred_loyalty_benefit_is_not_discounted(self):
         report = self.report()
         report["structured_offers"][0]["deferred_benefit"] = True
