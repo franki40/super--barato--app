@@ -38,6 +38,32 @@ def norm(value: str) -> str:
     return "".join(ch for ch in value if unicodedata.category(ch) != "Mn")
 
 
+def parse_pack_unit(product_name: str, price_eur: str) -> dict:
+    """Normaliza formato de envase y calcula €/kg o €/L cuando hay cantidad verificable."""
+    text = norm(product_name)
+    multi = re.search(r"(?:pack[- ]?)?(\\d+)\\s*[x×]\\s*(\\d+(?:[,.]\\d+)?)\\s*(kg|g|ml|cl|l)\\b", text)
+    single = re.search(r"(\\d+(?:[,.]\\d+)?)\\s*(kg|g|ml|cl|l)\\b", text)
+    if multi:
+        count = int(multi.group(1))
+        amount = float(multi.group(2).replace(",", "."))
+        unit = multi.group(3)
+        amount *= count
+    elif single:
+        amount = float(single.group(1).replace(",", "."))
+        unit = single.group(2)
+    else:
+        return {"unit_size": None, "price_per_unit": None, "price_per_unit_unit": None}
+    if unit in ("g", "kg"):
+        kg = amount if unit == "kg" else amount / 1000
+        if kg <= 0:
+            return {"unit_size": None, "price_per_unit": None, "price_per_unit_unit": None}
+        return {"unit_size": f"{kg:g} kg", "price_per_unit": round(float(price_eur) / kg, 4), "price_per_unit_unit": "kg"}
+    litres = amount if unit == "l" else amount / (1000 if unit == "ml" else 100)
+    if litres <= 0:
+        return {"unit_size": None, "price_per_unit": None, "price_per_unit_unit": None}
+    return {"unit_size": f"{litres:g} L", "price_per_unit": round(float(price_eur) / litres, 4), "price_per_unit_unit": "L"}
+
+
 def extract_structured_offers(report: dict) -> list[dict]:
     offers = []
     pages_read = 0
@@ -117,10 +143,12 @@ def extract_structured_offers(report: dict) -> list[dict]:
                 price_type = "listed_price_review_required"
 
             page_products.append(product_name)
+            normalized_pack = parse_pack_unit(product_name, price)
             page_offers.append({
                 "page": page_no,
                 "product_name_candidate": product_name,
                 "price_eur": price,
+                **normalized_pack,
                 "price_type": price_type,
                 "raw_product_block": block_text[:900],
                 "source_url": url,
