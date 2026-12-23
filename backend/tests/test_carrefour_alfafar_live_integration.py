@@ -102,3 +102,18 @@ def test_search_rejects_carrefour_offer_if_nearest_store_is_not_alfafar(monkeypa
     result = service.search_supermarkets("aceite de oliva", postal_code="46910")
 
     assert result["cheapest"] is None
+
+
+def test_search_rejects_carrefour_offer_with_unresolved_promotion_conditions(monkeypatch):
+    monkeypatch.setattr(service, "SEARCHERS", (DummyScraper,))
+    monkeypatch.setattr(
+        service,
+        "fetch_flyer_offers",
+        lambda *args, **kwargs: {
+            "offers": [_carrefour_offer(review_required=True, conditions="3x2")]
+        },
+    )
+
+    result = service.search_supermarkets("aceite de oliva", postal_code="46910")
+
+    assert result["cheapest"] is None
