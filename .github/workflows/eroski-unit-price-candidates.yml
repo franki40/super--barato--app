@@ -22,3 +22,14 @@ jobs:
           python -m pip install requests Pillow pytesseract
       - name: Ejecutar pruebas de candidatos
         run: python -m unittest backend.tests.test_eroski_unit_price_candidates -v
+      - name: Extraer candidatos del folleto Eroski City
+        timeout-minutes: 10
+        run: python experiments/eroski_flyer_ocr_46002.py
+      - name: Publicar informe OCR
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eroski-unit-price-candidates
+          path: eroski-flyer-ocr-46002.json
+          if-no-files-found: warn
+          retention-days: 7
