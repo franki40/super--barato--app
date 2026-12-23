@@ -96,15 +96,34 @@ def main():
                 continue
             consecutive_missing = 0
             image = Image.open(BytesIO(response.content)).convert("RGB")
-            # Original images are 683px wide: upscale and test two Tesseract layouts.
+            # OCR por mosaicos: las páginas contienen varios anuncios independientes.
+            # Leer cada zona por separado mejora la asociación espacial de nombres y precios.
             gray = ImageOps.grayscale(image)
-            enlarged = gray.resize((gray.width * 2, gray.height * 2), Image.Resampling.LANCZOS)
-            enlarged = ImageEnhance.Contrast(enlarged).enhance(2.0)
-            enlarged = ImageEnhance.Sharpness(enlarged).enhance(1.4)
-            pass_block = pytesseract.image_to_string(enlarged, lang="spa+eng", config="--oem 1 --psm 6")
-            pass_sparse = pytesseract.image_to_string(enlarged, lang="spa+eng", config="--oem 1 --psm 11")
-            text = max((pass_block, pass_sparse), key=lambda value: len(value.strip()))
-            clean_lines = [re.sub(r"\s+", " ", x).strip() for x in text.splitlines() if x.strip()]
+            enlarged = gray.resize((gray.width * 3, gray.height * 3), Image.Resampling.LANCZOS)
+            enlarged = ImageEnhance.Contrast(enlarged).enhance(2.2)
+            enlarged = ImageEnhance.Sharpness(enlarged).enhance(1.6)
+            tile_records = []
+            tile_texts = []
+            width, height = enlarged.size
+            # 2 columnas x 3 filas con solape del 8% para no cortar rótulos.
+            for row in range(3):
+                for col in range(2):
+                    left = max(0, int(col * width / 2 - width * 0.04))
+                    upper = max(0, int(row * height / 3 - height * 0.04))
+                    right = min(width, int((col + 1) * width / 2 + width * 0.04))
+                    lower = min(height, int((row + 1) * height / 3 + height * 0.04))
+                    tile = enlarged.crop((left, upper, right, lower))
+                    block = pytesseract.image_to_string(tile, lang="spa+eng", config="--oem 1 --psm 6")
+                    sparse = pytesseract.image_to_string(tile, lang="spa+eng", config="--oem 1 --psm 11")
+                    tile_text = max((block, sparse), key=lambda value: len(value.strip()))
+                    tile_texts.append(tile_text)
+                    tile_records.append({
+                        "row": row + 1, "column": col + 1,
+                        "ocr_text_length": len(tile_text.strip()),
+                        "ocr_preview": tile_text[:1100],
+                    })
+            text = "\\n".join(tile_texts)
+            clean_lines = [re.sub(r"\\s+", " ", x).strip() for x in text.splitlines() if x.strip()]
             dates = ["/".join(m.groups()) for m in DATE_RE.finditer(text)]
             report["validity_dates_found"].extend(dates)
             page_record = {
