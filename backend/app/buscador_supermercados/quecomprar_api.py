@@ -11,7 +11,7 @@ from typing import Any
 import unicodedata
 import re
 
-import requests
+import httpx
 
 API_URL = "https://quecomprar.org/api/v1/offers"
 SUPPORTED_CHAINS = {"Carrefour", "Dia", "Eroski", "Lidl", "Consum"}
@@ -36,7 +36,7 @@ def fetch_flyer_offers(
     query: str,
     city: str = "Valencia",
     chains: tuple[str, ...] | None = None,
-    session: Any = requests,
+    session: Any = httpx,
     as_of: date | None = None,
 ) -> dict[str, Any]:
     """Consulta ofertas de folleto vigentes y conserva fuente/atribución."""
