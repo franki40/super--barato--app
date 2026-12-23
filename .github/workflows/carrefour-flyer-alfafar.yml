@@ -16,16 +16,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Instalar dependencias del extractor
-        run: python -m pip install requests beautifulsoup4
+      - name: Instalar Tesseract y dependencias del extractor
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-spa
+          python -m pip install requests beautifulsoup4 pillow pytesseract
       - name: Comprobar sintaxis y pruebas
         run: |
           python -m compileall -q experiments/carrefour_flyer_alfafar.py backend/tests/test_carrefour_flyer_extractor.py
           python -m unittest backend.tests.test_carrefour_flyer_extractor -v
-      - name: Ejecutar extracción pública del folleto
-        run: |
-          python -m pip install pillow pytesseract
-          python experiments/carrefour_flyer_alfafar.py
+      - name: Ejecutar extracción pública del folleto y OCR
+        run: python experiments/carrefour_flyer_alfafar.py
       - name: Publicar informe experimental
         uses: actions/upload-artifact@v4
         with:
