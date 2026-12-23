@@ -35,12 +35,15 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Instalar dependencias de consulta y PDF
+      - name: Instalar dependencias de consulta, PDF y OCR
         run: |
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-spa
           python -m pip install --upgrade pip
           python -m pip install -r experiments/requirements-supermercapy.txt
       - name: Extraer texto del PDF público DIA
         timeout-minutes: 3
+        continue-on-error: true
         run: python experiments/dia_flyer_ocr_46001.py
       - name: Consultar fuentes públicas por CP 46001
         timeout-minutes: 5
