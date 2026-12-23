@@ -7,6 +7,8 @@ on:
     paths:
       - "backend/app/buscador_supermercados/quecomprar_api.py"
       - "backend/tests/test_quecomprar_api.py"
+      - "backend/tests/test_carrefour_alfafar_live_integration.py"
+      - "backend/app/buscador_supermercados/service.py"
       - ".github/workflows/quecomprar-api-check.yml"
   push:
     branches:
@@ -29,7 +31,7 @@ jobs:
           pip install -r backend/requirements.txt pytest requests
       - name: Ejecutar pruebas del adaptador
         working-directory: backend
-        run: PYTHONPATH=. pytest -q tests/test_quecomprar_api.py
+        run: PYTHONPATH=. pytest -q tests/test_quecomprar_api.py tests/test_carrefour_alfafar_live_integration.py
       - name: Probar cobertura real de productos y municipios
         run: |
           python - <<'PY'
