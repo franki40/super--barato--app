@@ -63,11 +63,11 @@ def pack_unit(name: str, price: float, block: str) -> dict:
         # (p. ej. "lata 33 cl Pack 12 unidades"). Contar el contenido completo.
         suffix = text[match.end():match.end() + 55]
         suffix_pack = re.search(
-            r"\\bpack\\s*(\\d+)\\s*(?:unidades?|uds?|latas?|botellas?)?\\b",
+            r"\bpack\s*(\d+)\s*(?:unidades?|uds?|latas?|botellas?)?\b",
             suffix,
         )
         prefix = text[max(0, match.start() - 35):match.start()]
-        prefix_pack = re.search(r"\\bpack\\s*(\\d+)\\b", prefix)
+        prefix_pack = re.search(r"\bpack\s*(\d+)\b", prefix)
         if suffix_pack:
             count *= int(suffix_pack.group(1))
         elif prefix_pack and not match.group(1):
