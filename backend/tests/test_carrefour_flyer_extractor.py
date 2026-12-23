@@ -1,6 +1,6 @@
 import unittest
 
-from experiments.carrefour_flyer_alfafar import extract_page
+from experiments.carrefour_flyer_alfafar import attach_image_promotions, extract_page
 
 
 class CarrefourFlyerExtractorTests(unittest.TestCase):
@@ -80,6 +80,39 @@ class CarrefourFlyerExtractorTests(unittest.TestCase):
         self.assertEqual(offers[0]["unit_size"], "0.416 kg")
         self.assertEqual(offers[0]["price_per_unit"], 15.8413)
         self.assertEqual(offers[0]["price_per_unit_unit"], "kg")
+
+    def test_image_ocr_attaches_three_for_two_to_nearest_product(self):
+        offers = [{
+            "product_name_candidate": "Turrón SUCHARD 230 g",
+            "price_eur": 4.90,
+        }, {
+            "product_name_candidate": "Gambón 20/30 piezas por kg",
+            "price_eur": 8.89,
+        }]
+        lines = [
+            {"text": "Turron SUCHARD 230 g", "top": 340, "left": 580},
+            {"text": "3 x 2", "top": 430, "left": 600},
+            {"text": "Comprando 3 la unidad sale a 3,27 euros", "top": 475, "left": 520},
+            {"text": "Gambon 20 30 piezas por kg", "top": 680, "left": 560},
+            {"text": "-25 por ciento", "top": 760, "left": 590},
+        ]
+        attach_image_promotions(offers, lines)
+        self.assertEqual(offers[0]["promotion"]["type"], "3x2")
+        self.assertEqual(offers[0]["promotion"]["minimum_quantity"], 3)
+        self.assertEqual(offers[0]["effective_price_per_unit"], 3.2667)
+        self.assertNotIn("promotion", offers[1])
+
+    def test_image_ocr_does_not_attach_distant_promotion(self):
+        offers = [{
+            "product_name_candidate": "Turrón SUCHARD 230 g",
+            "price_eur": 4.90,
+        }]
+        lines = [
+            {"text": "Turron SUCHARD 230 g", "top": 120, "left": 100},
+            {"text": "3 x 2", "top": 700, "left": 100},
+        ]
+        attach_image_promotions(offers, lines)
+        self.assertNotIn("promotion", offers[0])
 
     def test_ignores_page_navigation_and_global_promotion_prompt(self):
         html = """
