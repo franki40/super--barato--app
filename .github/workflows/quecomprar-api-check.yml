@@ -66,6 +66,10 @@ jobs:
                   print({
                       "chain": offer.get("store"),
                       "name": offer.get("name"),
+                      "brand": offer.get("brand"),
+                      "category": offer.get("category"),
+                      "size": offer.get("size"),
+                      "conditions": offer.get("conditions"),
                       "price": offer.get("price_eur"),
                       "unit_price": offer.get("unit_price_eur"),
                       "unit": offer.get("unit_price_per"),
