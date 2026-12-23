@@ -36,7 +36,7 @@ def adapt_dia_flyer_report(
 
     candidates: list[dict[str, Any]] = []
     rejected: list[dict[str, str]] = []
-    for offer in report.get("structured_offers", []):
+    for offer_index, offer in enumerate(report.get("structured_offers", []), start=1):
         name = str(offer.get("product_name_candidate") or "").strip()
         price_type = offer.get("price_type")
         unit = offer.get("price_per_unit_unit")
@@ -67,7 +67,7 @@ def adapt_dia_flyer_report(
             "supermarket": "DIA",
             "store_id": store_id,
             "store_address": report.get("store_address"),
-            "external_id": f"dia-flyer-{report.get('flyer_id')}-p{offer.get('page')}",
+            "external_id": f"dia-flyer-{report.get('flyer_id')}-p{offer.get('page')}-o{offer_index}",
             "name": name,
             "unit_size": unit_size,
             "price": price,
