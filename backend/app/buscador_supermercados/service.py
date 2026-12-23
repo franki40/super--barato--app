@@ -120,13 +120,16 @@ def _is_relevant_flyer(query: str, item: dict[str, Any]) -> bool:
 
 
 def _is_carrefour_alfafar(item: dict[str, Any]) -> bool:
-    """Solo acepta la tienda Carrefour cuyas coordenadas corresponden a Alfafar."""
-    lat = _to_float(item.get("nearest_store_latitude"))
-    lon = _to_float(item.get("nearest_store_longitude"))
-    if lat is None or lon is None:
-        return False
-    # Tolerancia aproximada de 100 m alrededor del hipermercado Carrefour Alfafar.
-    return abs(lat - 39.41895) <= 0.001 and abs(lon - (-0.37913)) <= 0.001
+    """Exige identidad explícita de la sucursal, no solo proximidad geográfica."""
+    store_name = _normalise(str(item.get("nearest_store_name") or ""))
+    store_address = _normalise(str(item.get("nearest_store_address") or ""))
+    name_matches = store_name in {"carrefour alfafar", "hipermercado carrefour alfafar"}
+    address_matches = (
+        "alfafar" in store_address
+        and "albufera" in store_address
+        and ("s n" in store_address or "sin numero" in store_address)
+    )
+    return name_matches or address_matches
 
 
 def search_supermarkets(query: str, postal_code: str | None = None) -> dict[str, Any]:
