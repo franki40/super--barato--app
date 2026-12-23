@@ -67,6 +67,16 @@ class DiaFlyerAdapterTests(unittest.TestCase):
         self.assertFalse(candidate["eligible_for_winner"])
         self.assertEqual(result["winner_eligible_candidates"], [])
 
+    def test_official_store_binding_without_stock_still_cannot_win(self):
+        report = sample_report()
+        report["store_binding_verified"] = True
+        report["stock_verified"] = False
+        result = adapt_dia_flyer_report(report, as_of=date(2026, 12, 23))
+        self.assertTrue(result["store_binding_verified"])
+        self.assertFalse(result["stock_verified"])
+        self.assertFalse(result["production_ready"])
+        self.assertEqual(result["winner_eligible_candidates"], [])
+
     def test_verified_store_and_stock_unlock_candidate(self):
         report = sample_report()
         report["store_binding_verified"] = True
