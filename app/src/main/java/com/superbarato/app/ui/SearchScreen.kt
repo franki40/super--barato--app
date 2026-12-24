@@ -73,7 +73,10 @@ fun SearchScreen(viewModel: SearchViewModel = viewModel()) {
                 viewModel.search(null)
             } else {
                 locationDenied = false
-                viewModel.search(location.latitude to location.longitude)
+                viewModel.searchLiveNearby(
+                    location.latitude to location.longitude,
+                    nearbyRadiusKm ?: 5.0,
+                )
             }
         }
     }
