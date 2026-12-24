@@ -1,0 +1,23 @@
+name: Validar adaptador experimental DIA
+
+on:
+  pull_request:
+    paths:
+      - "backend/app/buscador_supermercados/dia_flyer.py"
+      - "backend/tests/test_dia_flyer_adapter.py"
+      - ".github/workflows/dia-flyer-adapter-check.yml"
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Comprobar sintaxis
+        run: python -m compileall -q backend/app/buscador_supermercados/dia_flyer.py backend/tests
+      - name: Ejecutar pruebas del adaptador
+        working-directory: backend
+        run: python -m unittest tests.test_dia_flyer_adapter -v
