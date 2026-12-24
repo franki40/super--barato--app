@@ -36,9 +36,16 @@ class SearchRepository {
     suspend fun findCheapestLive(
         query: String,
         postalCode: String?,
+        latitude: Double? = null,
+        longitude: Double? = null,
+        radiusKm: Double? = null,
     ): Result<LiveCheapestResponse> {
         return try {
-            Result.success(RetrofitClient.apiService.getLiveCheapest(query.trim(), postalCode))
+            Result.success(
+                RetrofitClient.apiService.getLiveCheapest(
+                    query.trim(), postalCode, latitude, longitude, radiusKm
+                )
+            )
         } catch (e: Exception) {
             Result.failure(e)
         }
