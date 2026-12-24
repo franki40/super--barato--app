@@ -15,6 +15,12 @@ interface ApiService {
         @Query("radius_km") radiusKm: Double,
     ): CheapestNearbyResponse
 
+    @GET("api/v1/live-cheapest")
+    suspend fun getLiveCheapest(
+        @Query("q") query: String,
+        @Query("postal_code") postalCode: String? = null,
+    ): LiveCheapestResponse
+
     @GET("api/v1/health")
     suspend fun getHealth(): HealthResponse
 }
