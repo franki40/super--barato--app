@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
-from datetime import datetime
+from datetime import datetime, date
 from pathlib import Path
 from io import BytesIO
 
@@ -12,6 +12,11 @@ import pytesseract
 import requests
 from PIL import Image
 from bs4 import BeautifulSoup
+
+# Permite ejecutar el adaptador real del backend sobre el informe recién extraído.
+import sys
+sys.path.insert(0, str(Path(__file__).parent / "backend"))
+from app.buscador_supermercados.dia_flyer import adapt_dia_flyer_report
 
 POSTAL_CODE = "46001"
 STORE_ID = "1671"
@@ -223,6 +228,15 @@ def main() -> None:
         report["structured_offers"] = offers
         report["structured_offers"] = [offer for offer in offers if offer.get("price_type") == "flyer_promotion"]
         report["non_promotion_prices_excluded"] = len(offers) - len(report["structured_offers"])
+        adapted = adapt_dia_flyer_report(report, as_of=date.today())
+        report["adapter_preview"] = {
+            "candidate_count": len(adapted["candidates"]),
+            "winner_eligible_count": len(adapted["winner_eligible_candidates"]),
+            "rejected_count": len(adapted["rejected"]),
+            "production_ready": adapted["production_ready"],
+            "candidates": adapted["candidates"],
+            "rejected": adapted["rejected"],
+        }
         if offers:
             report["status"] = "structured_flyer_offers_extracted_review_required"
         else:
