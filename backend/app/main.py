@@ -10,7 +10,7 @@ from app.database import get_db, init_db
 from app.matching import normalize_product_name, similarity
 from app.config import settings
 from app.models import Product, ScraperStatus, Supermarket
-from app.places import PlacesNotConfigured, find_chains_in_radius
+from app.places import PlacesNotConfigured, find_chains_in_radius, CHAIN_SEARCH_TERMS
 from app.scheduler import start_scheduler, shutdown_scheduler
 from app.scraper_runner import run_full_scrape, get_last_run, get_scrape_state
 from app.buscador_supermercados.service import search_supermarkets
@@ -299,9 +299,30 @@ def live_cheapest(
     existencias en la sucursal. No escribe en la base de datos.
     """
     try:
+        nearby_stores = None
+        if latitude is not None or longitude is not None:
+            if latitude is None or longitude is None:
+                raise ValueError("Hay que indicar latitud y longitud conjuntamente.")
+            try:
+                found = find_chains_in_radius(
+                    list(CHAIN_SEARCH_TERMS), latitude, longitude, radius_km
+                )
+            except PlacesNotConfigured as exc:
+                raise HTTPException(status_code=503, detail=str(exc)) from exc
+            nearby_stores = {
+                code: {
+                    "name": store.name,
+                    "address": store.address,
+                    "distance_km": store.distance_km,
+                    "latitude": store.latitude,
+                    "longitude": store.longitude,
+                }
+                for code, store in found.items()
+            }
         return search_supermarkets(
             q, postal_code=postal_code, latitude=latitude,
             longitude=longitude, radius_km=radius_km,
+            nearby_stores=nearby_stores,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
