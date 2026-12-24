@@ -32,6 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,6 +60,7 @@ fun SearchScreen(viewModel: SearchViewModel = viewModel()) {
                 PackageManager.PERMISSION_GRANTED
 
     var locationDenied by remember { mutableStateOf(false) }
+    var postalCode by remember { mutableStateOf("") }
 
     /** Pide ubicación y lanza la búsqueda; si falla el permiso, avisa y desactiva el modo cercanía. */
     fun searchNearby() {
@@ -92,7 +95,7 @@ fun SearchScreen(viewModel: SearchViewModel = viewModel()) {
                 locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
             }
         } else {
-            viewModel.search(null)
+            viewModel.searchLive(postalCode)
         }
     }
 
@@ -129,6 +132,18 @@ fun SearchScreen(viewModel: SearchViewModel = viewModel()) {
                 )
                 Spacer(modifier = Modifier.height(8.dp))
             }
+
+            
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = postalCode,
+                onValueChange = { value -> postalCode = value.filter(Char::isDigit).take(5) },
+                label = { Text("Código postal (opcional)") },
+                placeholder = { Text("Ej: 46002") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -196,6 +211,7 @@ fun SearchScreen(viewModel: SearchViewModel = viewModel()) {
                     }
                 }
                 is SearchUiState.Found -> ResultCard(state)
+                is SearchUiState.LiveFound -> LiveResultCard(state)
                 is SearchUiState.NotFound -> Text(
                     text = state.message,
                     style = MaterialTheme.typography.bodyLarge,
@@ -289,6 +305,82 @@ private fun ResultCard(state: SearchUiState.Found) {
                     )
                 }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun LiveResultCard(state: SearchUiState.LiveFound) {
+    val result = state.result
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Text(
+                text = result.supermarket,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(text = result.name, style = MaterialTheme.typography.titleMedium)
+            if (!result.unitSize.isNullOrBlank()) {
+                Text(text = result.unitSize, style = MaterialTheme.typography.bodySmall)
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "%.2f €".format(result.price),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = "%.2f €/%s".format(result.pricePerUnit, result.pricePerUnitUnit),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            if (!result.conditions.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Oferta: ${result.conditions}" +
+                        if (result.promotionMinQuantity > 1) {
+                            " (mínimo ${result.promotionMinQuantity} unidades)"
+                        } else "",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            if (result.requiresLoyaltyCard) {
+                Text(
+                    text = "Requiere tarjeta de fidelización.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            if (!result.validUntil.isNullOrBlank()) {
+                Text(
+                    text = "Válida hasta ${result.validUntil}",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            if (!result.storeAddress.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(text = result.storeAddress, style = MaterialTheme.typography.bodySmall)
+            }
+            if (!result.availabilityNote.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = result.availabilityNote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Comparado entre ${state.matchesFound} opciones equivalentes",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
