@@ -289,6 +289,9 @@ def live_cheapest(
         pattern=r"^\d{5}$",
         description="Código postal para seleccionar las fuentes y sucursales compatibles",
     ),
+    latitude: float | None = Query(default=None, ge=-90, le=90),
+    longitude: float | None = Query(default=None, ge=-180, le=180),
+    radius_km: float = Query(default=10.0, ge=1, le=30),
 ) -> dict:
     """
     Busca en vivo y devuelve solo el producto ganador por unidad comparable.
@@ -296,6 +299,9 @@ def live_cheapest(
     existencias en la sucursal. No escribe en la base de datos.
     """
     try:
-        return search_supermarkets(q, postal_code=postal_code)
+        return search_supermarkets(
+            q, postal_code=postal_code, latitude=latitude,
+            longitude=longitude, radius_km=radius_km,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
