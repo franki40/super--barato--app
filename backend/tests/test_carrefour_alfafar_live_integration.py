@@ -214,3 +214,90 @@ def test_search_rejects_eroski_center_flyer_for_city_branch(monkeypatch):
 def test_eroski_own_brand_prefix_is_removed_before_product_relevance_check():
     offer = _eroski_city_offer()
     assert service._is_relevant_flyer("arroz", offer)
+
+
+def _eroski_marques_places_store(**overrides):
+    store = {
+        "name": "EROSKI/city MARQUES DOS AGUAS",
+        "address": "Carrer del Marques de Dos Aigues 3, Valencia",
+        "distance_km": 0.18,
+    }
+    store.update(overrides)
+    return store
+
+
+def test_gps_search_uses_eroski_city_flyer_only_for_exact_marques_branch(monkeypatch):
+    monkeypatch.setattr(service, "SEARCHERS", (DummyScraper,))
+    captured = {}
+
+    def fake_fetch(query, **kwargs):
+        captured.update(kwargs)
+        return {"offers": [_eroski_city_offer()]}
+
+    monkeypatch.setattr(service, "fetch_flyer_offers", fake_fetch)
+    result = service.search_supermarkets(
+        "arroz",
+        latitude=39.47210,
+        longitude=-0.37660,
+        radius_km=5,
+        nearby_stores={"eroski": _eroski_marques_places_store()},
+    )
+
+    winner = result["cheapest"]
+    assert captured == {
+        "chains": ("Eroski",),
+        "latitude": 39.47210,
+        "longitude": -0.37660,
+        "radius_km": 5,
+    }
+    assert winner["supermarket_code"] == "eroski"
+    assert winner["nearby_store_name"] == "EROSKI/city MARQUES DOS AGUAS"
+    assert winner["store_address"].startswith("Carrer del Marques")
+    assert winner["store_specific_stock_verified"] is False
+    assert winner["flyer_edition"] == "eroski/supermercados/city"
+
+
+def test_gps_search_rejects_other_eroski_branch_for_marques_city_flyer(monkeypatch):
+    monkeypatch.setattr(service, "SEARCHERS", (DummyScraper,))
+    called = False
+
+    def fake_fetch(query, **kwargs):
+        nonlocal called
+        called = True
+        return {"offers": [_eroski_city_offer()]}
+
+    monkeypatch.setattr(service, "fetch_flyer_offers", fake_fetch)
+    result = service.search_supermarkets(
+        "arroz",
+        latitude=39.49000,
+        longitude=-0.40000,
+        radius_km=5,
+        nearby_stores={"eroski": {
+            "name": "Eroski Mislata",
+            "address": "Avinguda de Blasco Ibanez, Mislata",
+            "distance_km": 1.2,
+        }},
+    )
+
+    assert not called
+    assert result["cheapest"] is None
+
+
+def test_gps_search_rejects_non_city_eroski_flyer_for_marques_branch(monkeypatch):
+    monkeypatch.setattr(service, "SEARCHERS", (DummyScraper,))
+    monkeypatch.setattr(
+        service,
+        "fetch_flyer_offers",
+        lambda *args, **kwargs: {
+            "offers": [_eroski_city_offer(flyer_edition="eroski/supermercados/center")]
+        },
+    )
+    result = service.search_supermarkets(
+        "arroz",
+        latitude=39.47210,
+        longitude=-0.37660,
+        radius_km=5,
+        nearby_stores={"eroski": _eroski_marques_places_store()},
+    )
+
+    assert result["cheapest"] is None
