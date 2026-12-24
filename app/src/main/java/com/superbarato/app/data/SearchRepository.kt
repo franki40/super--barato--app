@@ -3,6 +3,7 @@ package com.superbarato.app.data
 import com.superbarato.app.network.CheapestNearbyResponse
 import com.superbarato.app.network.CheapestResponse
 import com.superbarato.app.network.HealthResponse
+import com.superbarato.app.network.LiveCheapestResponse
 import com.superbarato.app.network.RetrofitClient
 
 /**
@@ -26,6 +27,23 @@ class SearchRepository {
      * Se usa para avisar al usuario si la web de algún supermercado parece
      * haber cambiado y sus precios pueden no estar actualizados.
      */
+
+    /**
+     * Búsqueda en vivo: devuelve un único ganador con vigencia y condiciones
+     * de promoción. El CP permite seleccionar sucursales concretas cuando
+     * la fuente dispone de esa correspondencia.
+     */
+    suspend fun findCheapestLive(
+        query: String,
+        postalCode: String?,
+    ): Result<LiveCheapestResponse> {
+        return try {
+            Result.success(RetrofitClient.apiService.getLiveCheapest(query.trim(), postalCode))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun getHealth(): Result<HealthResponse> {
         return try {
             Result.success(RetrofitClient.apiService.getHealth())
