@@ -108,6 +108,41 @@ class CarrefourFlyerExtractorTests(unittest.TestCase):
         self.assertEqual(offers[0]["effective_price_per_unit_unit"], "kg")
         self.assertNotIn("promotion", offers[1])
 
+    def test_detects_three_for_two_from_explicit_three_unit_total_in_flyer(self):
+        offers = [{
+            "product_name_candidate": "Turrón SUCHARD 230 g",
+            "price_eur": 4.90,
+            "price_per_unit": 21.3043,
+            "price_per_unit_unit": "kg",
+        }]
+        # Formato real del folleto: "Comprando 3..." y "3 unidades 9,80€",
+        # sin imprimir literalmente el distintivo "3x2".
+        lines = [
+            {"text": "Turron SUCHARD 230 g", "top": 565, "left": 456},
+            {"text": "Comprando 3, la unidad sale a", "top": 774, "left": 95},
+            {"text": "3 unidades 9,80€", "top": 922, "left": 376},
+            {"text": "El kg sale a 14,20€", "top": 939, "left": 439},
+        ]
+        diagnostics = attach_image_promotions(offers, lines)
+        self.assertEqual(offers[0]["promotion"]["type"], "3x2")
+        self.assertEqual(offers[0]["promotion"]["minimum_quantity"], 3)
+        self.assertEqual(offers[0]["effective_price"], 3.2667)
+        self.assertEqual(offers[0]["effective_price_per_unit"], 14.2029)
+        self.assertEqual(diagnostics["promotion_count_attached"], 1)
+
+    def test_does_not_infer_three_for_two_when_total_does_not_match_two_units(self):
+        offers = [{
+            "product_name_candidate": "Turrón SUCHARD 230 g",
+            "price_eur": 4.90,
+        }]
+        lines = [
+            {"text": "Turron SUCHARD 230 g", "top": 565, "left": 456},
+            {"text": "Comprando 3, la unidad sale a", "top": 774, "left": 95},
+            {"text": "3 unidades 12,00€", "top": 922, "left": 376},
+        ]
+        attach_image_promotions(offers, lines)
+        self.assertNotIn("promotion", offers[0])
+
     def test_image_ocr_does_not_attach_distant_promotion(self):
         offers = [{
             "product_name_candidate": "Turrón SUCHARD 230 g",
