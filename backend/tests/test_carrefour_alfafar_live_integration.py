@@ -127,3 +127,78 @@ def test_search_rejects_carrefour_offer_with_unresolved_promotion_conditions(mon
     result = service.search_supermarkets("aceite de oliva", postal_code="46910")
 
     assert result["cheapest"] is None
+
+
+def _eroski_city_offer(**overrides):
+    offer = {
+        "supermarket_code": "eroski",
+        "supermarket": "Eroski",
+        "external_id": "eroski-city-1",
+        "name": "EROSKI Arroz bomba",
+        "brand": None,
+        "unit_size": "1 Kg",
+        "price": 4.50,
+        "price_per_unit": 4.50,
+        "price_per_unit_unit": "kg",
+        "url": "https://quecomprar.org/oferta/eroski-city-1",
+        "image_url": None,
+        "flyer_edition": "eroski/supermercados/city",
+        "valid_from": "2026-12-17",
+        "valid_until": "2026-12-31",
+        "nearest_store_name": "Eroski Mislata",
+        "nearest_store_address": "Avinguda de Blasco Ibáñez, Mislata",
+        "review_required": False,
+        "conditions": None,
+        "requires_loyalty_card": False,
+        "attribution_url": "https://quecomprar.org/oferta/eroski-city-1",
+    }
+    offer.update(overrides)
+    return offer
+
+
+def test_eroski_city_flyer_edition_matches_marques_dos_aguas_store_format():
+    assert service._is_eroski_city_marques(_eroski_city_offer())
+
+
+def test_eroski_non_city_flyer_is_not_associated_with_city_branch():
+    assert not service._is_eroski_city_marques(
+        _eroski_city_offer(flyer_edition="eroski/supermercados/center")
+    )
+
+
+def test_eroski_unit_is_verified_for_litres_and_kilos():
+    assert service._unit_is_verified("eroski", "1 L", "L")
+    assert service._unit_is_verified("eroski", "1 Kg", "kg")
+    assert not service._unit_is_verified("eroski", "Pack 4 unidades", "kg")
+
+
+def test_search_can_select_eroski_city_marques_dos_aguas_from_city_flyer(monkeypatch):
+    monkeypatch.setattr(service, "SEARCHERS", (DummyScraper,))
+    monkeypatch.setattr(
+        service,
+        "fetch_flyer_offers",
+        lambda *args, **kwargs: {"offers": [_eroski_city_offer()]},
+    )
+
+    result = service.search_supermarkets("arroz", postal_code="46002")
+
+    assert result["cheapest"]["supermarket"] == "Eroski Marqués de Dos Aguas"
+    assert result["cheapest"]["price_per_unit"] == 4.50
+    assert result["cheapest"]["store_flyer_association_verified"] is True
+    assert result["cheapest"]["store_specific_stock_verified"] is False
+    assert "existencias" in result["cheapest"]["availability_note"]
+
+
+def test_search_rejects_eroski_center_flyer_for_city_branch(monkeypatch):
+    monkeypatch.setattr(service, "SEARCHERS", (DummyScraper,))
+    monkeypatch.setattr(
+        service,
+        "fetch_flyer_offers",
+        lambda *args, **kwargs: {
+            "offers": [_eroski_city_offer(flyer_edition="eroski/supermercados/center")]
+        },
+    )
+
+    result = service.search_supermarkets("arroz", postal_code="46002")
+
+    assert result["cheapest"] is None
