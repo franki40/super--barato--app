@@ -212,3 +212,14 @@ def test_multipack_with_no_parseable_size_requires_review():
         name="Yogur pack 4 unidades", size="Pack 4 unidades", unit="kg",
     )
     assert offer["review_required"] is True
+
+
+def test_multipack_size_with_hyphenated_pack_notation_is_recognised():
+    offer = _offer_with_conditions(
+        None, price=1.79, unit_price=4.07,
+        name="Danone Yogures estilo Griego",
+        size="pack-4 x 110 g", unit="kg",
+    )
+    assert offer["package_count"] == 4
+    assert round(offer["price_per_unit"], 2) == 4.07
+    assert offer["review_required"] is False
