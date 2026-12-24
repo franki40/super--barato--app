@@ -1,0 +1,37 @@
+name: Experimento folleto Carrefour Alfafar
+
+on:
+  pull_request:
+    paths:
+      - "experiments/carrefour_flyer_alfafar.py"
+      - "backend/tests/test_carrefour_flyer_extractor.py"
+      - ".github/workflows/carrefour-flyer-alfafar.yml"
+  workflow_dispatch:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Instalar Tesseract y dependencias del extractor
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-spa
+          python -m pip install requests beautifulsoup4 pillow pytesseract
+      - name: Comprobar sintaxis y pruebas
+        run: |
+          python -m compileall -q experiments/carrefour_flyer_alfafar.py backend/tests/test_carrefour_flyer_extractor.py
+          python -m unittest backend.tests.test_carrefour_flyer_extractor -v
+      - name: Ejecutar extracción pública del folleto y OCR
+        timeout-minutes: 14
+        run: python experiments/carrefour_flyer_alfafar.py
+      - name: Publicar informe experimental
+        uses: actions/upload-artifact@v4
+        with:
+          name: carrefour-alfafar-flyer
+          path: carrefour-flyer-alfafar.json
+          if-no-files-found: warn
