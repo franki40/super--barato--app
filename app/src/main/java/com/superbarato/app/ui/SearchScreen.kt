@@ -258,7 +258,6 @@ private fun StaleDataBanner(supermarkets: List<String>) {
 @Composable
 private fun ResultCard(state: SearchUiState.Found) {
     val result = state.result
-    val uriHandler = LocalUriHandler.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
@@ -316,6 +315,7 @@ private fun ResultCard(state: SearchUiState.Found) {
 @Composable
 private fun LiveResultCard(state: SearchUiState.LiveFound) {
     val result = state.result
+    val uriHandler = LocalUriHandler.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
