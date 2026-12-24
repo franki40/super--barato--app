@@ -110,7 +110,7 @@ def _correct_multipack_unit_price(
     size_text = _normalise_text(size or "")
     name_pack = re.search(r"\bpack\s*(\d+)\s*unidades?\b", name_text)
     size_pack = re.search(
-        r"\bpack\s*(\d+)\s*x\s*([\d.,]+)\s*(kg|g|l|ml)\b",
+        r"\bpack[-\s]*(\d+)\s*x\s*([\d.,]+)\s*(kg|g|l|ml)\b",
         size_text,
     )
     count = int(name_pack.group(1)) if name_pack else None
