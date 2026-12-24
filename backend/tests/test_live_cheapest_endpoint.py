@@ -35,7 +35,10 @@ def test_live_cheapest_returns_promotion_and_store_metadata(monkeypatch):
         "errors": [],
         "note": "Solo ganador",
     }
-    monkeypatch.setattr(main, "search_supermarkets", lambda q, postal_code=None: expected)
+    monkeypatch.setattr(
+        main, "search_supermarkets",
+        lambda q, postal_code=None, latitude=None, longitude=None, radius_km=10.0: expected,
+    )
 
     result = main.live_cheapest(q="arroz", postal_code="46002")
     validated = LiveCheapestResponse.model_validate(result)
@@ -47,7 +50,7 @@ def test_live_cheapest_returns_promotion_and_store_metadata(monkeypatch):
 
 
 def test_live_cheapest_translates_validation_errors_to_http_400(monkeypatch):
-    def fail(q, postal_code=None):
+    def fail(q, postal_code=None, latitude=None, longitude=None, radius_km=10.0):
         raise ValueError("Código postal incorrecto")
 
     monkeypatch.setattr(main, "search_supermarkets", fail)
@@ -56,5 +59,47 @@ def test_live_cheapest_translates_validation_errors_to_http_400(monkeypatch):
     except HTTPException as exc:
         assert exc.status_code == 400
         assert exc.detail == "Código postal incorrecto"
+    else:
+        raise AssertionError("Se esperaba HTTP 400")
+
+
+
+def test_live_cheapest_forwards_gps_coordinates_and_radius(monkeypatch):
+    captured = {}
+    expected = {
+        "query": "leche",
+        "postal_code": None,
+        "cheapest": None,
+        "matches_found": 0,
+        "supermarkets_checked": 0,
+        "comparison_basis": None,
+        "errors": [],
+        "note": "Solo ganador",
+    }
+
+    def fake_search(q, postal_code=None, latitude=None, longitude=None, radius_km=10.0):
+        captured.update({
+            "q": q, "postal_code": postal_code, "latitude": latitude,
+            "longitude": longitude, "radius_km": radius_km,
+        })
+        return expected
+
+    monkeypatch.setattr(main, "search_supermarkets", fake_search)
+    result = main.live_cheapest(
+        q="leche", latitude=39.4726, longitude=-0.3793, radius_km=3.0
+    )
+    assert result == expected
+    assert captured == {
+        "q": "leche", "postal_code": None, "latitude": 39.4726,
+        "longitude": -0.3793, "radius_km": 3.0,
+    }
+
+
+def test_live_cheapest_rejects_only_one_gps_coordinate():
+    try:
+        main.live_cheapest(q="leche", latitude=39.47, longitude=None)
+    except HTTPException as exc:
+        assert exc.status_code == 400
+        assert "latitud y longitud" in exc.detail
     else:
         raise AssertionError("Se esperaba HTTP 400")
