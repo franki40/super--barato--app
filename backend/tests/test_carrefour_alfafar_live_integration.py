@@ -245,10 +245,8 @@ def test_gps_search_uses_eroski_city_flyer_only_for_exact_marques_branch(monkeyp
 
     winner = result["cheapest"]
     assert captured == {
+        "city": "Valencia",
         "chains": ("Eroski",),
-        "latitude": 39.47210,
-        "longitude": -0.37660,
-        "radius_km": 5,
     }
     assert winner["supermarket_code"] == "eroski"
     assert winner["nearby_store_name"] == "EROSKI/city MARQUES DOS AGUAS"
