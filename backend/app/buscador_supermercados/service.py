@@ -242,6 +242,7 @@ def search_supermarkets(query: str, postal_code: str | None = None) -> dict[str,
                     "attribution_url": item.get("attribution_url"),
                     "valid_until": item.get("valid_until"),
                     "conditions": item.get("conditions"),
+                    "promotion_min_quantity": item.get("promotion_min_quantity", 1),
                     "requires_loyalty_card": item.get("requires_loyalty_card", False),
                 })
         except Exception as exc:
@@ -297,6 +298,7 @@ def search_supermarkets(query: str, postal_code: str | None = None) -> dict[str,
                     "valid_until": item.get("valid_until"),
                     "flyer_edition": item.get("flyer_edition"),
                     "conditions": item.get("conditions"),
+                    "promotion_min_quantity": item.get("promotion_min_quantity", 1),
                     "requires_loyalty_card": item.get("requires_loyalty_card", False),
                 })
         except Exception as exc:
