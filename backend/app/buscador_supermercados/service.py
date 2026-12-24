@@ -140,7 +140,6 @@ def _is_eroski_city_marques(item: dict[str, Any]) -> bool:
     """El folleto City solo se asocia a la sucursal elegida si coincide su formato."""
     return (
         _normalise(str(item.get("flyer_edition") or "")) == "eroski supermercados city"
-        and bool(item.get("valid_from"))
         and bool(item.get("valid_until"))
     )
 
