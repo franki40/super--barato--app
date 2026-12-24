@@ -286,7 +286,7 @@ def live_cheapest(
     ),
     postal_code: str | None = Query(
         default=None,
-        pattern=r"^\\d{5}$",
+        pattern=r"^\d{5}$",
         description="Código postal para seleccionar las fuentes y sucursales compatibles",
     ),
 ) -> dict:
