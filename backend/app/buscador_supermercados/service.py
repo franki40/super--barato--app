@@ -132,6 +132,16 @@ def _is_carrefour_alfafar(item: dict[str, Any]) -> bool:
     return name_matches or address_matches
 
 
+
+def _is_eroski_city_marques(item: dict[str, Any]) -> bool:
+    """El folleto City solo se asocia a la sucursal elegida si coincide su formato."""
+    return (
+        _normalise(str(item.get("flyer_edition") or "")) == "eroski supermercados city"
+        and item.get("valid_from") == "2026-12-17"
+        and item.get("valid_until") == "2026-12-31"
+    )
+
+
 def search_supermarkets(query: str, postal_code: str | None = None) -> dict[str, Any]:
     """Consulta fuentes en paralelo y devuelve solo el producto ganador."""
     cleaned = " ".join(query.split()) if isinstance(query, str) else ""
@@ -237,6 +247,61 @@ def search_supermarkets(query: str, postal_code: str | None = None) -> dict[str,
             errors.append({
                 "supermarket_code": "carrefour",
                 "supermarket": "Carrefour Alfafar",
+                "error": str(exc)[:500],
+            })
+
+
+    # Eroski Marqués Dos Aguas: la ficha oficial de esta sucursal la clasifica
+    # como EROSKI City y publica el folleto City quincenal vigente 17-31/12.
+    # Solo se admiten ofertas de esa edición/formato; la tienda más cercana
+    # que devuelve el proveedor (Mislata) no se utiliza como sucursal destino.
+    if postal_code == "46002" and expected_unit is not None:
+        try:
+            flyer_report = fetch_flyer_offers(
+                cleaned, city="Valencia", chains=("Eroski",)
+            )
+            for item in flyer_report.get("offers", []):
+                if not _is_relevant_flyer(cleaned, item):
+                    continue
+                if not _is_eroski_city_marques(item):
+                    continue
+                if item.get("review_required"):
+                    continue
+                unit = str(item.get("price_per_unit_unit") or "").casefold()
+                normalised_unit = "L" if unit == "l" else unit
+                if normalised_unit != expected_unit:
+                    continue
+                if not _unit_is_verified("carrefour", item.get("unit_size"), expected_unit):
+                    continue
+                candidates.append({
+                    "supermarket_code": "eroski",
+                    "supermarket": "Eroski Marqués de Dos Aguas",
+                    "external_id": item["external_id"],
+                    "name": item["name"],
+                    "brand": item.get("brand"),
+                    "unit_size": item.get("unit_size"),
+                    "price": item["price"],
+                    "price_per_unit": item["price_per_unit"],
+                    "price_per_unit_unit": expected_unit,
+                    "url": item["url"],
+                    "image_url": item.get("image_url"),
+                    "store_address": "Carrer del Marquès de Dos Aigües 3, 46002 Valencia, Spain",
+                    "store_flyer_association_verified": True,
+                    "store_specific_stock_verified": False,
+                    "availability_note": "Oferta del folleto Eroski City vigente para este formato de tienda; existencias en la sucursal no verificadas.",
+                    "source": "Qué Comprar",
+                    "attribution_url": item.get("attribution_url"),
+                    "valid_from": item.get("valid_from"),
+                    "valid_until": item.get("valid_until"),
+                    "flyer_edition": item.get("flyer_edition"),
+                    "conditions": item.get("conditions"),
+                    "requires_loyalty_card": item.get("requires_loyalty_card", False),
+                })
+        except Exception as exc:
+            logger.warning("Búsqueda de folleto Eroski City Marqués Dos Aguas fallida: %s", exc)
+            errors.append({
+                "supermarket_code": "eroski",
+                "supermarket": "Eroski Marqués de Dos Aguas",
                 "error": str(exc)[:500],
             })
 
