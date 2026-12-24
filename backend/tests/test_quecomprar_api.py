@@ -226,3 +226,17 @@ def test_multipack_size_with_hyphenated_pack_notation_is_recognised():
     assert offer["package_count"] == 4
     assert round(offer["price_per_unit"], 2) == 4.07
     assert offer["review_required"] is False
+
+
+def test_second_unit_discount_accepts_matching_compact_price_per_kilo():
+    offer = _offer_with_conditions(
+        "2ª unidad -70% de descuento COMBINA 2 uds: 7,40 €/Kg",
+        price=3.99, unit_price=11.40,
+        name="Philadelphia Quesos untar",
+        size="350 g", unit="kg",
+    )
+    assert round(offer["price_per_unit"], 2) == 7.41
+    assert offer["announced_unit_price"] == 7.40
+    assert offer["promotion_type"] == "segunda unidad -70%"
+    assert offer["promotion_min_quantity"] == 2
+    assert offer["review_required"] is False
