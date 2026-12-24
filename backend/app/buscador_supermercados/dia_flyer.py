@@ -53,6 +53,8 @@ def adapt_dia_flyer_report(
             reason = "not_an_explicit_flyer_promotion"
         elif not name or not price:
             reason = "missing_product_name_or_price"
+        elif offer.get("unit_size_is_approximate") is True:
+            reason = "approximate_pack_size_not_comparable"
         elif unit not in {"kg", "L"} or not unit_size or not unit_price:
             reason = "missing_verified_comparable_unit"
         elif offer.get("review_required") is not True:
