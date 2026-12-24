@@ -116,6 +116,9 @@ def _is_relevant_flyer(query: str, item: dict[str, Any]) -> bool:
     brand_terms = _normalise(brand).split()
     if brand_terms and name_terms[:len(brand_terms)] == brand_terms:
         name_terms = name_terms[len(brand_terms):]
+    chain = _normalise(str(item.get("supermarket") or item.get("supermarket_code") or "")).split()
+    if chain and name_terms[:1] == chain[:1]:
+        name_terms = name_terms[1:]
     return _is_relevant(query, " ".join(name_terms))
 
 
