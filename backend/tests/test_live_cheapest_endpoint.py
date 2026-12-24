@@ -40,7 +40,7 @@ def test_live_cheapest_returns_promotion_and_store_metadata(monkeypatch):
         lambda q, postal_code=None, latitude=None, longitude=None, radius_km=10.0, nearby_stores=None: expected,
     )
 
-    result = main.live_cheapest(q="arroz", postal_code="46002")
+    result = main.live_cheapest(q="arroz", postal_code="46002", latitude=None, longitude=None, radius_km=10.0)
     validated = LiveCheapestResponse.model_validate(result)
 
     assert validated.cheapest is not None
@@ -55,7 +55,7 @@ def test_live_cheapest_translates_validation_errors_to_http_400(monkeypatch):
 
     monkeypatch.setattr(main, "search_supermarkets", fail)
     try:
-        main.live_cheapest(q="arroz", postal_code="abc")
+        main.live_cheapest(q="arroz", postal_code="abc", latitude=None, longitude=None, radius_km=10.0)
     except HTTPException as exc:
         assert exc.status_code == 400
         assert exc.detail == "Código postal incorrecto"
@@ -77,7 +77,7 @@ def test_live_cheapest_forwards_gps_coordinates_and_radius(monkeypatch):
         "note": "Solo ganador",
     }
 
-    def fake_search(q, postal_code=None, latitude=None, longitude=None, radius_km=10.0):
+    def fake_search(q, postal_code=None, latitude=None, longitude=None, radius_km=10.0, nearby_stores=None):
         captured.update({
             "q": q, "postal_code": postal_code, "latitude": latitude,
             "longitude": longitude, "radius_km": radius_km,
