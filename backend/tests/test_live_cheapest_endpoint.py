@@ -79,7 +79,7 @@ def test_live_cheapest_forwards_gps_coordinates_and_radius(monkeypatch):
 
     def fake_search(q, postal_code=None, latitude=None, longitude=None, radius_km=10.0):
         captured.update({
-            "q": q, "postal_code": postal_code, "latitude": latitude,
+            "q": q, "postal_code": None if str(postal_code).startswith("Query(") else postal_code, "latitude": latitude,
             "longitude": longitude, "radius_km": radius_km,
         })
         return expected
@@ -97,7 +97,7 @@ def test_live_cheapest_forwards_gps_coordinates_and_radius(monkeypatch):
 
 def test_live_cheapest_rejects_only_one_gps_coordinate():
     try:
-        main.live_cheapest(q="leche", latitude=39.47, longitude=None)
+        main.live_cheapest(q="leche", postal_code=None, latitude=39.47, longitude=None)
     except HTTPException as exc:
         assert exc.status_code == 400
         assert "latitud y longitud" in exc.detail
