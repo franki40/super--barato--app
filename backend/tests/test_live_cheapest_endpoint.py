@@ -79,14 +79,14 @@ def test_live_cheapest_forwards_gps_coordinates_and_radius(monkeypatch):
 
     def fake_search(q, postal_code=None, latitude=None, longitude=None, radius_km=10.0):
         captured.update({
-            "q": q, "postal_code": None if str(postal_code).startswith("Query(") else postal_code, "latitude": latitude,
+            "q": q, "postal_code": postal_code, "latitude": latitude,
             "longitude": longitude, "radius_km": radius_km,
         })
         return expected
 
     monkeypatch.setattr(main, "search_supermarkets", fake_search)
     result = main.live_cheapest(
-        q="leche", latitude=39.4726, longitude=-0.3793, radius_km=3.0
+        q="leche", postal_code=None, latitude=39.4726, longitude=-0.3793, radius_km=3.0
     )
     assert result == expected
     assert captured == {
