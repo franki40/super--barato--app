@@ -318,10 +318,15 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> dict:
             diagnostics["assignments"].append(record)
             continue
 
+        # La frase "Comprando 3..." suele estar a la izquierda del precio
+        # total de tres unidades; ampliar solo este contexto evita perderlo.
+        horizontal_limit = 420 if re.search(
+            r"\bcomprando\s*[23]\b", norm(str(nearest.get("text", "")))
+        ) else 260
         promo_text = " ".join(
             str(line["text"]) for line in ocr_lines
             if abs(int(line["top"]) - int(nearest["top"])) <= 190
-            and abs(int(line["left"]) - int(nearest["left"])) <= 260
+            and abs(int(line["left"]) - int(nearest["left"])) <= horizontal_limit
         )
         promo_norm = norm(promo_text)
         if re.search(r"chequeahorro|acumul|proximo cheque", promo_norm):
