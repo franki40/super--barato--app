@@ -67,3 +67,47 @@ class CheapestNearbyResponse(BaseModel):
     matches_found: int
     chains_in_radius: list[str] = []
     message: Optional[str] = None
+
+
+
+class LiveCheapestProduct(BaseModel):
+    supermarket_code: str
+    supermarket: str
+    external_id: str
+    name: str
+    brand: Optional[str] = None
+    unit_size: Optional[str] = None
+    price: float
+    price_per_unit: float
+    price_per_unit_unit: str
+    url: Optional[str] = None
+    image_url: Optional[str] = None
+    store_address: Optional[str] = None
+    source: Optional[str] = None
+    attribution_url: Optional[str] = None
+    valid_from: Optional[str] = None
+    valid_until: Optional[str] = None
+    conditions: Optional[str] = None
+    promotion_type: Optional[str] = None
+    promotion_min_quantity: int = 1
+    requires_loyalty_card: bool = False
+    store_flyer_association_verified: bool = False
+    store_specific_stock_verified: bool = False
+    availability_note: Optional[str] = None
+
+
+class LiveCheapestError(BaseModel):
+    supermarket_code: str
+    supermarket: str
+    error: str
+
+
+class LiveCheapestResponse(BaseModel):
+    query: str
+    postal_code: Optional[str] = None
+    cheapest: Optional[LiveCheapestProduct] = None
+    matches_found: int
+    supermarkets_checked: int
+    comparison_basis: Optional[str] = None
+    errors: list[LiveCheapestError] = []
+    note: str
