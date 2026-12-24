@@ -82,6 +82,12 @@ jobs:
                   "store_address": offer.get("store_address"),
                   "store_name": offer.get("store_name"),
                   "flyer_page": offer.get("flyer_page"),
+                  "flyer_id": offer.get("flyer_id"),
+                  "flyer_edition": offer.get("flyer_edition"),
+                  "flyer_title": offer.get("flyer_title"),
+                  "store_id": offer.get("store_id"),
+                  "store_address": offer.get("store_address"),
+                  "store_name": offer.get("store_name"),
                   })
           # Comprueba qué ediciones de folleto reconoce el proveedor para cada cadena.
           flyers_url = "https://quecomprar.org/api/v1/flyers"
@@ -100,6 +106,15 @@ jobs:
                       "valid_until": flyer.get("valid_until"),
                       "offers": flyer.get("offers"),
                       "nearest_store": flyer.get("nearest_store"),
+                      "flyer_id": flyer.get("id"),
+                      "title": flyer.get("title"),
+                      "edition": flyer.get("edition"),
+                      "city": flyer.get("city"),
+                      "store_id": flyer.get("store_id"),
+                      "store_address": flyer.get("store_address"),
+                      "store_name": flyer.get("store_name"),
+                      "url": flyer.get("url"),
+                      "raw": flyer,
                   })
           # Comprueba sucursales elegidas con municipio y coordenadas aproximadas.
           for label, lat, lon, chain in [
@@ -118,7 +133,9 @@ jobs:
               print(f"\\n[{label}] tiendas cercanas:", data.get("nearest_stores"))
               print(f"[{label}] ofertas:", [
                   (o.get("name"), o.get("price_eur"), o.get("unit_price_eur"),
-                   o.get("unit_price_per"), o.get("valid_until"))
+                   o.get("unit_price_per"), o.get("valid_until"),
+                   o.get("flyer_id"), o.get("flyer_edition"),
+                   o.get("store_id"), o.get("store_name"), o.get("store_address"))
                   for o in data.get("offers", [])[:8]
               ])
           PY
