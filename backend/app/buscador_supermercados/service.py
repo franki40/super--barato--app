@@ -150,6 +150,7 @@ def search_supermarkets(
     latitude: float | None = None,
     longitude: float | None = None,
     radius_km: float = 10.0,
+    nearby_stores: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Consulta fuentes en paralelo y devuelve solo el producto ganador."""
     cleaned = " ".join(query.split()) if isinstance(query, str) else ""
@@ -169,17 +170,9 @@ def search_supermarkets(
         raise ValueError("Usa GPS o código postal, no ambos a la vez.")
 
     expected_unit = _expected_unit(cleaned)
-    nearby_store_by_chain: dict[str, dict[str, Any]] = {}
-    if latitude is not None and longitude is not None:
-        location_report = fetch_flyer_offers(
-            cleaned, chains=("Carrefour", "Dia", "Eroski", "Lidl", "Consum"),
-            latitude=latitude, longitude=longitude, radius_km=radius_km,
-        )
-        for store in location_report.get("nearest_stores", []):
-            chain = _normalise(str(store.get("store") or ""))
-            distance = _to_float(store.get("distance_km"))
-            if chain and distance is not None and distance <= radius_km:
-                nearby_store_by_chain[chain] = store
+    nearby_store_by_chain = nearby_stores or {}
+    if latitude is not None and not nearby_store_by_chain:
+        logger.info("No hay tiendas físicas verificadas dentro de %.1f km", radius_km)
 
     candidates: list[dict[str, Any]] = []
     errors: list[dict[str, str]] = []
@@ -209,11 +202,7 @@ def search_supermarkets(
                     ):
                         continue
                     if latitude is not None:
-                        chain_key = _normalise({
-                            "consum": "Consum", "lidl": "Lidl",
-                            "mercadona": "Mercadona",
-                        }.get(code, code))
-                        nearby_store = nearby_store_by_chain.get(chain_key)
+                        nearby_store = nearby_store_by_chain.get(code)
                         if nearby_store is None:
                             continue
                     else:
@@ -232,6 +221,7 @@ def search_supermarkets(
                         "image_url": item.image_url,
                         **({
                             "store_address": nearby_store.get("address"),
+                            "supermarket": f"{display_name} — {nearby_store.get('name')}",
                             "nearby_store_name": nearby_store.get("name"),
                             "distance_km": nearby_store.get("distance_km"),
                             "store_specific_stock_verified": False,
