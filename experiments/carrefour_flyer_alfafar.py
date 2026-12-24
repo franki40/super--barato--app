@@ -229,7 +229,7 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> dict:
         text = norm(str(line.get("text", "")))
         if len(text) > 70 or re.search(r"chequeahorro|acumul|proximo cheque", text):
             continue
-        if re.search(r"\b3\s*[x×]\s*2\b|\b2\s*[x×]\s*1\b|2(?:ª|a)\s*unidad|segunda\s*unidad", text, re.I):
+        if re.search(r"\b3\s*[x×]\s*2\b|\b2\s*[x×]\s*1\b|2(?:ª|a)\s*unidad|segunda\s*unidad|comprando\s*[23]\b", text, re.I):
             promo_lines.append(line)
 
     def distance(left: dict, right: dict) -> float:
@@ -315,7 +315,7 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> dict:
 
         promo_text = " ".join(
             str(line["text"]) for line in ocr_lines
-            if abs(int(line["top"]) - int(nearest["top"])) <= 75
+            if abs(int(line["top"]) - int(nearest["top"])) <= 190
             and abs(int(line["left"]) - int(nearest["left"])) <= 260
         )
         promo_norm = norm(promo_text)
@@ -329,6 +329,26 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> dict:
             promotion = {"type": "3x2", "minimum_quantity": 3, "effective_unit_factor": 2 / 3}
         elif re.search(r"\b2\s*[x×]\s*1\b", promo_norm):
             promotion = {"type": "2x1", "minimum_quantity": 2, "effective_unit_factor": 0.5}
+        elif re.search(r"\bcomprando\s*3\b", promo_norm):
+            # Algunos folletos no imprimen "3x2": expresan el precio total
+            # de las tres unidades. Solo lo clasificamos como 3x2 si ese total
+            # equivale, con tolerancia, al precio de dos unidades normales.
+            total_match = re.search(r"\b3\s*unidades?\s*([0-9]+(?:[,.][0-9]{1,2})?)\s*€", promo_norm)
+            unit_match = re.search(r"la unidad sale a\s*([0-9]+(?:[,.][0-9]{1,2})?)", promo_norm)
+            regular_price = float(offer.get("price_eur") or 0)
+            total_price = float(total_match.group(1).replace(",", ".")) if total_match else None
+            stated_unit_price = float(unit_match.group(1).replace(",", ".")) if unit_match else None
+            factor = None
+            if regular_price > 0 and total_price is not None:
+                candidate_factor = (total_price / 3) / regular_price
+                if abs(candidate_factor - (2 / 3)) <= 0.035:
+                    factor = 2 / 3
+            if regular_price > 0 and stated_unit_price is not None:
+                candidate_factor = stated_unit_price / regular_price
+                if abs(candidate_factor - (2 / 3)) <= 0.035:
+                    factor = 2 / 3
+            if factor is not None:
+                promotion = {"type": "3x2", "minimum_quantity": 3, "effective_unit_factor": factor}
         else:
             second = re.search(r"(?:(?:2ª|2a|segunda))\s*unidad.{0,45}?(\d{1,2})\s*%", promo_norm)
             if second:
