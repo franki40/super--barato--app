@@ -210,6 +210,11 @@ def fetch_flyer_offers(
         effective_unit_price = corrected_unit_price * factor
         effective_price = float(price) * factor
         announced_unit_price = _announced_unit_price(raw.get("conditions"))
+        promotion_min_quantity = (
+            3 if promotion_type == "3x2"
+            else 2 if promotion_type == "2x1" or (promotion_type or "").startswith("segunda unidad")
+            else 1
+        )
         if announced_unit_price is not None and not any(
             abs(announced_unit_price - reference) <= max(0.03, reference * 0.02)
             for reference in (effective_unit_price, corrected_unit_price)
@@ -230,6 +235,7 @@ def fetch_flyer_offers(
             "package_count": package_count,
             "promotion_factor": factor,
             "promotion_type": promotion_type,
+            "promotion_min_quantity": promotion_min_quantity,
             "announced_unit_price": announced_unit_price,
             "price_per_unit_unit": raw.get("unit_price_per"),
             "url": raw["url"],
