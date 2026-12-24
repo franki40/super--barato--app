@@ -167,6 +167,9 @@ def fetch_flyer_offers(
     chains: tuple[str, ...] | None = None,
     session: Any = httpx,
     as_of: date | None = None,
+    latitude: float | None = None,
+    longitude: float | None = None,
+    radius_km: float = 10.0,
 ) -> dict[str, Any]:
     """Consulta ofertas de folleto vigentes y conserva fuente/atribución."""
     selected = tuple(chain for chain in (chains or tuple(SUPPORTED_CHAINS))
@@ -174,15 +177,31 @@ def fetch_flyer_offers(
     if not selected:
         return {"offers": [], "source": "Qué Comprar", "error": "No hay cadenas admitidas."}
 
+    if (latitude is None) != (longitude is None):
+        raise ValueError("Hay que indicar latitud y longitud conjuntamente.")
+    if latitude is not None and not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+        raise ValueError("Las coordenadas GPS no son válidas.")
+    if not 1 <= radius_km <= 30:
+        raise ValueError("El radio de búsqueda debe estar entre 1 y 30 km.")
+
+    params = {
+        "query": query,
+        "stores": ",".join(selected),
+        "sort": "unit_price",
+        "limit": 25,
+    }
+    if latitude is not None and longitude is not None:
+        params.update({
+            "latitude": latitude,
+            "longitude": longitude,
+            "radius_km": radius_km,
+        })
+    else:
+        params["city"] = city
+
     response = session.get(
         API_URL,
-        params={
-            "query": query,
-            "city": city,
-            "stores": ",".join(selected),
-            "sort": "unit_price",
-            "limit": 25,
-        },
+        params=params,
         timeout=TIMEOUT_SECONDS,
         headers={"Accept": "application/json", "User-Agent": "SuperBarato/1.0"},
     )
@@ -281,5 +300,6 @@ def fetch_flyer_offers(
         "source": payload.get("source", "Qué Comprar"),
         "updated_at": payload.get("updated_at"),
         "attribution": payload.get("attribution"),
+        "nearest_stores": payload.get("nearest_stores", []),
         "total": payload.get("total", len(offers)),
     }
