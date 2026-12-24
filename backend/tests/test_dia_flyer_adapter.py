@@ -59,6 +59,16 @@ class DiaFlyerAdapterTests(unittest.TestCase):
         self.assertEqual(result["candidates"][0]["price_per_unit_unit"], "kg")
         self.assertFalse(result["production_ready"])
 
+    def test_approximate_package_size_is_not_comparable(self):
+        report = sample_report()
+        report["structured_offers"][0]["unit_size_is_approximate"] = True
+        result = adapt_dia_flyer_report(report, as_of=date(2026, 12, 23))
+        self.assertEqual(result["candidates"], [])
+        self.assertEqual(
+            result["rejected"][0]["reason"],
+            "approximate_pack_size_not_comparable",
+        )
+
     def test_unverified_store_and_stock_cannot_win(self):
         result = adapt_dia_flyer_report(
             sample_report(), as_of=date(2026, 12, 23)
