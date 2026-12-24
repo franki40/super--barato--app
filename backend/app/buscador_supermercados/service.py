@@ -367,8 +367,7 @@ def search_supermarkets(
         if _is_eroski_marques_store(eroski_store):
             try:
                 flyer_report = fetch_flyer_offers(
-                    cleaned, chains=("Eroski",), latitude=latitude,
-                    longitude=longitude, radius_km=radius_km,
+                    cleaned, city="Valencia", chains=("Eroski",)
                 )
                 for item in flyer_report.get("offers", []):
                     if not _is_relevant_flyer(cleaned, item):
