@@ -21,6 +21,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -31,6 +32,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
@@ -256,6 +258,7 @@ private fun StaleDataBanner(supermarkets: List<String>) {
 @Composable
 private fun ResultCard(state: SearchUiState.Found) {
     val result = state.result
+    val uriHandler = LocalUriHandler.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
@@ -374,6 +377,11 @@ private fun LiveResultCard(state: SearchUiState.LiveFound) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            result.attributionUrl?.let { sourceUrl ->
+                TextButton(onClick = { uriHandler.openUri(sourceUrl) }) {
+                    Text("Fuente: Qué Comprar")
+                }
             }
             Spacer(modifier = Modifier.height(8.dp))
             Text(
