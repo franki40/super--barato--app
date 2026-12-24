@@ -235,6 +235,11 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> dict:
     def distance(left: dict, right: dict) -> float:
         dy = int(left["top"]) - int(right["top"])
         dx = int(left["left"]) - int(right["left"])
+        # Las líneas OCR "Comprando 3..." pueden abarcar varias columnas;
+        # su borde izquierdo no representa la posición real de la promoción.
+        context = norm(str(left.get("text", "")) + " " + str(right.get("text", "")))
+        if re.search(r"\bcomprando\s*[23]\b", context):
+            dx *= 0.35
         return (dx * dx + dy * dy) ** 0.5
 
     identified = []
