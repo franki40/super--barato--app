@@ -240,3 +240,31 @@ def test_second_unit_discount_accepts_matching_compact_price_per_kilo():
     assert offer["promotion_type"] == "segunda unidad -70%"
     assert offer["promotion_min_quantity"] == 2
     assert offer["review_required"] is False
+
+
+def test_gps_coordinates_replace_city_and_are_forwarded_to_provider():
+    session = FakeSession()
+    fetch_flyer_offers(
+        "leche entera", session=session, as_of=date(2026, 12, 23),
+        latitude=39.47, longitude=-0.38, radius_km=4.5,
+    )
+    params = session.kwargs["params"]
+    assert params["latitude"] == 39.47
+    assert params["longitude"] == -0.38
+    assert params["radius_km"] == 4.5
+    assert "city" not in params
+
+
+def test_gps_requires_both_coordinates():
+    import pytest
+    with pytest.raises(ValueError, match="latitud y longitud"):
+        fetch_flyer_offers("leche entera", session=FakeSession(), latitude=39.47)
+
+
+def test_gps_rejects_radius_outside_supported_range():
+    import pytest
+    with pytest.raises(ValueError, match="radio"):
+        fetch_flyer_offers(
+            "leche entera", session=FakeSession(),
+            latitude=39.47, longitude=-0.38, radius_km=50,
+        )
