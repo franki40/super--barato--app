@@ -73,6 +73,8 @@ def _promotion_factor(conditions: str | None) -> tuple[float, bool, str | None]:
             r"comprando\s*\d+\s*(?:unidades?|packs?)?",
             r"la unidad sale a\s*[\d,.]+\s*€?",
             r"(?:el\s*)?(?:kg|kilo|litro|l)\s+(?:sale\s+a|sale\s+por|a)\s*[\d,.]+\s*€?",
+            r"\d+\s*(?:uds?|unidades?)\s*[:=]?\s*[\d,.]+\s*€?\s*/\s*(?:kg|kilo|l|litro)\b",
+
             r"descuento", r"combina", r"unidades?", r"pack", r"\bde\b", r"\bdel\b",
         ):
             remainder = re.sub(pattern, " ", remainder)
@@ -85,6 +87,12 @@ def _promotion_factor(conditions: str | None) -> tuple[float, bool, str | None]:
     )
     if unit_statement:
         return 1.0, False, f"precio unitario anunciado: {unit_statement.group(1)}"
+    compact_statement = re.search(
+        r"\d+\s*(?:uds?|unidades?)\s*[:=]?\s*([\d.,]+)\s*€?\s*/\s*(?:kg|kilo|l|litro)\b",
+        text,
+    )
+    if compact_statement:
+        return 1.0, False, f"precio unitario anunciado: {compact_statement.group(1)}"
     if re.sub(r"[\s,;.€-]", "", text):
         return 1.0, True, None
     return 1.0, False, None
@@ -98,7 +106,13 @@ def _announced_unit_price(conditions: str | None) -> float | None:
         r"(?:el\s*)?(?:kg|kilo|litro|l)\s+(?:sale\s+a|sale\s+por|a)\s*([\d.,]+)\s*€?",
         text,
     )
-    return _parse_euro_amount(match.group(1)) if match else None
+    if match:
+        return _parse_euro_amount(match.group(1))
+    compact_statement = re.search(
+        r"\d+\s*(?:uds?|unidades?)\s*[:=]?\s*([\d.,]+)\s*€?\s*/\s*(?:kg|kilo|l|litro)\b",
+        text,
+    )
+    return _parse_euro_amount(compact_statement.group(1)) if compact_statement else None
 
 
 
