@@ -15,7 +15,7 @@ from bs4 import BeautifulSoup
 
 # Permite ejecutar el adaptador real del backend sobre el informe recién extraído.
 import sys
-sys.path.insert(0, str(Path(__file__).parent / "backend"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 from app.buscador_supermercados.dia_flyer import adapt_dia_flyer_report
 
 POSTAL_CODE = "46001"
