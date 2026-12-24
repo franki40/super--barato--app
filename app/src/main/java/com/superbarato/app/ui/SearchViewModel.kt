@@ -125,6 +125,40 @@ class SearchViewModel(
         }
     }
 
+    /** Búsqueda en vivo por GPS; el backend limita las cadenas a tiendas dentro del radio. */
+    fun searchLiveNearby(location: Pair<Double, Double>?, radiusKm: Double) {
+        val currentQuery = _query.value
+        if (currentQuery.isBlank()) return
+        if (location == null) {
+            _uiState.update { SearchUiState.Error("No se ha podido obtener tu ubicación.") }
+            return
+        }
+        _uiState.update { SearchUiState.Loading }
+        viewModelScope.launch {
+            repository.findCheapestLive(
+                currentQuery, null, location.first, location.second, radiusKm
+            ).onSuccess { response ->
+                val cheapest = response.cheapest
+                _uiState.update {
+                    if (cheapest != null) SearchUiState.LiveFound(
+                        result = cheapest,
+                        matchesFound = response.matchesFound,
+                        comparisonBasis = response.comparisonBasis,
+                    ) else SearchUiState.NotFound(
+                        response.errors.firstOrNull()?.error
+                            ?: "No se ha encontrado ese producto en las tiendas localizadas dentro del radio."
+                    )
+                }
+            }.onFailure { throwable ->
+                _uiState.update {
+                    SearchUiState.Error(
+                        throwable.message ?: "No se ha podido conectar con el buscador en vivo."
+                    )
+                }
+            }
+        }
+    }
+
     /**
      * Lanza la búsqueda. Si el modo "por cercanía" está activo, `location`
      * debe traer la posición actual del usuario (la UI la pide antes de
