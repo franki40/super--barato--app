@@ -47,7 +47,7 @@ def _unit_is_verified(supermarket_code: str, unit_size: str | None, expected_uni
     # confirmó la unidad de referencia de las categorías admitidas.
     if supermarket_code == "mercadona":
         return True
-    if supermarket_code not in {"consum", "lidl", "carrefour"} or not unit_size:
+    if supermarket_code not in {"consum", "lidl", "carrefour", "eroski"} or not unit_size:
         return False
 
     description = _normalise(unit_size)
@@ -137,8 +137,8 @@ def _is_eroski_city_marques(item: dict[str, Any]) -> bool:
     """El folleto City solo se asocia a la sucursal elegida si coincide su formato."""
     return (
         _normalise(str(item.get("flyer_edition") or "")) == "eroski supermercados city"
-        and item.get("valid_from") == "2026-12-17"
-        and item.get("valid_until") == "2026-12-31"
+        and bool(item.get("valid_from"))
+        and bool(item.get("valid_until"))
     )
 
 
