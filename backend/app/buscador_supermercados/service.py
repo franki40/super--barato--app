@@ -144,7 +144,13 @@ def _is_eroski_city_marques(item: dict[str, Any]) -> bool:
     )
 
 
-def search_supermarkets(query: str, postal_code: str | None = None) -> dict[str, Any]:
+def search_supermarkets(
+    query: str,
+    postal_code: str | None = None,
+    latitude: float | None = None,
+    longitude: float | None = None,
+    radius_km: float = 10.0,
+) -> dict[str, Any]:
     """Consulta fuentes en paralelo y devuelve solo el producto ganador."""
     cleaned = " ".join(query.split()) if isinstance(query, str) else ""
     if len(cleaned) < 2:
@@ -153,8 +159,28 @@ def search_supermarkets(query: str, postal_code: str | None = None) -> dict[str,
         raise ValueError("La búsqueda no puede superar los 100 caracteres.")
     if postal_code is not None and not re.fullmatch(r"\d{5}", postal_code):
         raise ValueError("El código postal debe tener cinco cifras.")
+    if (latitude is None) != (longitude is None):
+        raise ValueError("Hay que indicar latitud y longitud conjuntamente.")
+    if latitude is not None and not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+        raise ValueError("Las coordenadas GPS no son válidas.")
+    if not 1 <= radius_km <= 30:
+        raise ValueError("El radio de búsqueda debe estar entre 1 y 30 km.")
+    if latitude is not None and postal_code is not None:
+        raise ValueError("Usa GPS o código postal, no ambos a la vez.")
 
     expected_unit = _expected_unit(cleaned)
+    nearby_store_by_chain: dict[str, dict[str, Any]] = {}
+    if latitude is not None and longitude is not None:
+        location_report = fetch_flyer_offers(
+            cleaned, chains=("Carrefour", "Dia", "Eroski", "Lidl", "Consum"),
+            latitude=latitude, longitude=longitude, radius_km=radius_km,
+        )
+        for store in location_report.get("nearest_stores", []):
+            chain = _normalise(str(store.get("store") or ""))
+            distance = _to_float(store.get("distance_km"))
+            if chain and distance is not None and distance <= radius_km:
+                nearby_store_by_chain[chain] = store
+
     candidates: list[dict[str, Any]] = []
     errors: list[dict[str, str]] = []
 
@@ -182,6 +208,16 @@ def search_supermarkets(query: str, postal_code: str | None = None) -> dict[str,
                         code, item.unit_size, expected_unit
                     ):
                         continue
+                    if latitude is not None:
+                        chain_key = _normalise({
+                            "consum": "Consum", "lidl": "Lidl",
+                            "mercadona": "Mercadona",
+                        }.get(code, code))
+                        nearby_store = nearby_store_by_chain.get(chain_key)
+                        if nearby_store is None:
+                            continue
+                    else:
+                        nearby_store = None
                     candidates.append({
                         "supermarket_code": code,
                         "supermarket": display_name,
@@ -194,6 +230,13 @@ def search_supermarkets(query: str, postal_code: str | None = None) -> dict[str,
                         "price_per_unit_unit": expected_unit,
                         "url": item.url,
                         "image_url": item.image_url,
+                        **({
+                            "store_address": nearby_store.get("address"),
+                            "nearby_store_name": nearby_store.get("name"),
+                            "distance_km": nearby_store.get("distance_km"),
+                            "store_specific_stock_verified": False,
+                            "availability_note": "La sucursal está dentro del radio indicado; las existencias del producto no están verificadas.",
+                        } if nearby_store else {}),
                     })
             except Exception as exc:
                 logger.warning("Búsqueda en %s fallida: %s", cls.code, exc)
