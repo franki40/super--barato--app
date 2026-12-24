@@ -168,4 +168,6 @@ jobs:
               raise SystemExit("La edición del folleto no corresponde a Eroski City.")
           if winner.get("store_specific_stock_verified") is not False:
               raise SystemExit("No se debe afirmar que las existencias están verificadas.")
+          if winner.get("promotion_min_quantity") != 2:
+              raise SystemExit("Debe indicarse que la promoción exige comprar dos unidades.")
           PY
