@@ -37,7 +37,7 @@ def test_live_cheapest_returns_promotion_and_store_metadata(monkeypatch):
     }
     monkeypatch.setattr(
         main, "search_supermarkets",
-        lambda q, postal_code=None, latitude=None, longitude=None, radius_km=10.0: expected,
+        lambda q, postal_code=None, latitude=None, longitude=None, radius_km=10.0, nearby_stores=None: expected,
     )
 
     result = main.live_cheapest(q="arroz", postal_code="46002")
@@ -50,7 +50,7 @@ def test_live_cheapest_returns_promotion_and_store_metadata(monkeypatch):
 
 
 def test_live_cheapest_translates_validation_errors_to_http_400(monkeypatch):
-    def fail(q, postal_code=None, latitude=None, longitude=None, radius_km=10.0):
+    def fail(q, postal_code=None, latitude=None, longitude=None, radius_km=10.0, nearby_stores=None):
         raise ValueError("Código postal incorrecto")
 
     monkeypatch.setattr(main, "search_supermarkets", fail)
@@ -81,17 +81,19 @@ def test_live_cheapest_forwards_gps_coordinates_and_radius(monkeypatch):
         captured.update({
             "q": q, "postal_code": postal_code, "latitude": latitude,
             "longitude": longitude, "radius_km": radius_km,
+            "nearby_stores": nearby_stores,
         })
         return expected
 
     monkeypatch.setattr(main, "search_supermarkets", fake_search)
+    monkeypatch.setattr(main, "find_chains_in_radius", lambda codes, lat, lon, radius: {})
     result = main.live_cheapest(
         q="leche", postal_code=None, latitude=39.4726, longitude=-0.3793, radius_km=3.0
     )
     assert result == expected
     assert captured == {
         "q": "leche", "postal_code": None, "latitude": 39.4726,
-        "longitude": -0.3793, "radius_km": 3.0,
+        "longitude": -0.3793, "radius_km": 3.0, "nearby_stores": {},
     }
 
 
