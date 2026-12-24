@@ -202,3 +202,8 @@ def test_search_rejects_eroski_center_flyer_for_city_branch(monkeypatch):
     result = service.search_supermarkets("arroz", postal_code="46002")
 
     assert result["cheapest"] is None
+
+
+def test_eroski_own_brand_prefix_is_removed_before_product_relevance_check():
+    offer = _eroski_city_offer()
+    assert service._is_relevant_flyer("arroz", offer)
