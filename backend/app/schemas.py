@@ -90,6 +90,7 @@ class LiveCheapestProduct(BaseModel):
     conditions: Optional[str] = None
     promotion_type: Optional[str] = None
     promotion_min_quantity: int = 1
+    flyer_edition: Optional[str] = None
     requires_loyalty_card: bool = False
     store_flyer_association_verified: bool = False
     store_specific_stock_verified: bool = False
