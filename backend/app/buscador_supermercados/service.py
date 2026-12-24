@@ -255,7 +255,7 @@ def search_supermarkets(
                 normalised_unit = "L" if unit == "l" else unit
                 if normalised_unit != expected_unit:
                     continue
-                if not _unit_is_verified("eroski", item.get("unit_size"), expected_unit):
+                if not _unit_is_verified("carrefour", item.get("unit_size"), expected_unit):
                     continue
                 candidates.append({
                     "supermarket_code": "carrefour",
@@ -307,7 +307,7 @@ def search_supermarkets(
                 normalised_unit = "L" if unit == "l" else unit
                 if normalised_unit != expected_unit:
                     continue
-                if not _unit_is_verified("carrefour", item.get("unit_size"), expected_unit):
+                if not _unit_is_verified("eroski", item.get("unit_size"), expected_unit):
                     continue
                 candidates.append({
                     "supermarket_code": "eroski",
