@@ -139,3 +139,33 @@ jobs:
                   for o in data.get("offers", [])[:8]
               ])
           PY
+
+      - name: Validar integración real Eroski City Marqués Dos Aguas
+        env:
+          PYTHONPATH: backend
+        run: |
+          python - <<'PY'
+          import json
+          from app.buscador_supermercados import service
+
+          class EmptyScraper:
+              code = "empty"
+              display_name = "Sin catálogo de prueba"
+              def __init__(self):
+                  pass
+              def search(self, query):
+                  return []
+              def close(self):
+                  pass
+
+          service.SEARCHERS = (EmptyScraper,)
+          result = service.search_supermarkets("arroz", postal_code="46002")
+          print(json.dumps(result, ensure_ascii=False, indent=2))
+          winner = result.get("cheapest")
+          if not winner or winner.get("supermarket_code") != "eroski":
+              raise SystemExit("No se ha podido validar una oferta Eroski City para Marqués Dos Aguas.")
+          if winner.get("flyer_edition") != "eroski/supermercados/city":
+              raise SystemExit("La edición del folleto no corresponde a Eroski City.")
+          if winner.get("store_specific_stock_verified") is not False:
+              raise SystemExit("No se debe afirmar que las existencias están verificadas.")
+          PY
