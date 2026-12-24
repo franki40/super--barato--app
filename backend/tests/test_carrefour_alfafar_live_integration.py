@@ -74,6 +74,13 @@ def test_brand_prefix_is_removed_before_product_relevance_check():
 def test_carrefour_unit_is_verified_for_litres():
     assert service._unit_is_verified("carrefour", "5 l", "L")
     assert not service._unit_is_verified("carrefour", "500 g", "L")
+    assert not service._unit_is_verified("eroski", "5 l", "L")
+
+
+def test_eroski_unit_is_verified_for_litres_and_kilos():
+    assert service._unit_is_verified("eroski", "1 L", "L")
+    assert service._unit_is_verified("eroski", "1 Kg", "kg")
+    assert not service._unit_is_verified("carrefour", "1 Kg", "kg")
 
 
 def test_search_can_select_carrefour_alfafar_without_touching_other_scrapers(monkeypatch):
