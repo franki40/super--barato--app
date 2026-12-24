@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.superbarato.app.data.SearchRepository
 import com.superbarato.app.network.CheapestResult
 import com.superbarato.app.network.NearbyStore
+import com.superbarato.app.network.LiveCheapestProduct
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -19,6 +20,11 @@ sealed interface SearchUiState {
         // Solo se rellena cuando la búsqueda fue "por cercanía": qué tienda
         // física concreta es, y a qué distancia está del usuario.
         val store: NearbyStore? = null,
+    ) : SearchUiState
+    data class LiveFound(
+        val result: LiveCheapestProduct,
+        val matchesFound: Int,
+        val comparisonBasis: String?,
     ) : SearchUiState
     data class NotFound(val message: String) : SearchUiState
     data class Error(val message: String) : SearchUiState
@@ -75,6 +81,81 @@ class SearchViewModel(
             // Si falla la consulta de salud, no molestamos al usuario con un
             // segundo error: la búsqueda normal ya informará si el backend
             // no responde.
+        }
+    }
+
+
+    /** Busca en fuentes en vivo y, si se facilita, limita por código postal. */
+    fun searchLive(postalCodeInput: String) {
+        val currentQuery = _query.value
+        if (currentQuery.isBlank()) return
+        val postalCode = postalCodeInput.trim().takeIf { it.isNotEmpty() }
+        if (postalCode != null && !postalCode.matches(Regex("\\d{5}"))) {
+            _uiState.update { SearchUiState.Error("El código postal debe tener cinco cifras.") }
+            return
+        }
+
+        _uiState.update { SearchUiState.Loading }
+        viewModelScope.launch {
+            repository.findCheapestLive(currentQuery, postalCode)
+                .onSuccess { response ->
+                    val cheapest = response.cheapest
+                    _uiState.update {
+                        if (cheapest != null) {
+                            SearchUiState.LiveFound(
+                                result = cheapest,
+                                matchesFound = response.matchesFound,
+                                comparisonBasis = response.comparisonBasis,
+                            )
+                        } else {
+                            SearchUiState.NotFound(
+                                response.errors.firstOrNull()?.error
+                                    ?: "No se ha encontrado ese producto en las fuentes disponibles."
+                            )
+                        }
+                    }
+                }
+                .onFailure { throwable ->
+                    _uiState.update {
+                        SearchUiState.Error(
+                            throwable.message ?: "No se ha podido conectar con el buscador en vivo."
+                        )
+                    }
+                }
+        }
+    }
+
+    /** Búsqueda en vivo por GPS; el backend limita las cadenas a tiendas dentro del radio. */
+    fun searchLiveNearby(location: Pair<Double, Double>?, radiusKm: Double) {
+        val currentQuery = _query.value
+        if (currentQuery.isBlank()) return
+        if (location == null) {
+            _uiState.update { SearchUiState.Error("No se ha podido obtener tu ubicación.") }
+            return
+        }
+        _uiState.update { SearchUiState.Loading }
+        viewModelScope.launch {
+            repository.findCheapestLive(
+                currentQuery, null, location.first, location.second, radiusKm
+            ).onSuccess { response ->
+                val cheapest = response.cheapest
+                _uiState.update {
+                    if (cheapest != null) SearchUiState.LiveFound(
+                        result = cheapest,
+                        matchesFound = response.matchesFound,
+                        comparisonBasis = response.comparisonBasis,
+                    ) else SearchUiState.NotFound(
+                        response.errors.firstOrNull()?.error
+                            ?: "No se ha encontrado ese producto en las tiendas localizadas dentro del radio."
+                    )
+                }
+            }.onFailure { throwable ->
+                _uiState.update {
+                    SearchUiState.Error(
+                        throwable.message ?: "No se ha podido conectar con el buscador en vivo."
+                    )
+                }
+            }
         }
     }
 

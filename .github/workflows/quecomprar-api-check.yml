@@ -1,0 +1,173 @@
+name: Probar adaptador Qué Comprar
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "backend/app/buscador_supermercados/quecomprar_api.py"
+      - "backend/tests/test_quecomprar_api.py"
+      - "backend/tests/test_carrefour_alfafar_live_integration.py"
+      - "backend/app/buscador_supermercados/service.py"
+      - ".github/workflows/quecomprar-api-check.yml"
+  push:
+    branches:
+      - "feature/quecomprar-flyer-api"
+  workflow_dispatch:
+
+jobs:
+  adapter-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt pytest requests
+      - name: Ejecutar pruebas del adaptador
+        working-directory: backend
+        run: PYTHONPATH=. pytest -q tests/test_quecomprar_api.py tests/test_carrefour_alfafar_live_integration.py tests/test_live_cheapest_endpoint.py
+      - name: Probar cobertura real de productos y municipios
+        run: |
+          python - <<'PY'
+          import requests
+          base = "https://quecomprar.org/api/v1/offers"
+          headers = {"Accept": "application/json", "User-Agent": "SuperBarato/1.0"}
+          probes = [
+              ("leche entera", "Valencia", "Carrefour,Dia,Eroski"),
+              ("aceite de oliva", "Valencia", "Carrefour,Dia,Eroski"),
+              ("arroz", "Valencia", "Carrefour,Dia,Eroski"),
+              ("pasta", "Valencia", "Carrefour,Dia,Eroski"),
+              ("yogur", "Valencia", "Carrefour,Dia,Eroski"),
+              ("huevos", "Valencia", "Carrefour,Dia,Eroski"),
+              ("queso", "Valencia", "Carrefour,Dia,Eroski"),
+              ("pollo", "Valencia", "Carrefour,Dia,Eroski"),
+              ("chocolate", "Valencia", "Carrefour,Dia,Eroski"),
+              ("patatas", "Valencia", "Carrefour,Dia,Eroski"),
+              ("leche entera", "Alfafar", "Carrefour"),
+              ("aceite de oliva", "Alfafar", "Carrefour"),
+          ]
+          for query, city, stores in probes:
+              response = requests.get(
+                  base,
+                  params={"query": query, "city": city, "stores": stores,
+                          "sort": "unit_price", "limit": 25},
+                  headers=headers, timeout=20,
+              )
+              response.raise_for_status()
+              data = response.json()
+              offers = data.get("offers", [])
+              print(f"\n[{city}] {query} / {stores}: {len(offers)} ofertas")
+              print("Tiendas cercanas:", data.get("nearest_stores"))
+              for offer in offers[:8]:
+                  print({
+                      "chain": offer.get("store"),
+                      "name": offer.get("name"),
+                      "brand": offer.get("brand"),
+                      "category": offer.get("category"),
+                      "size": offer.get("size"),
+                      "conditions": offer.get("conditions"),
+                      "price": offer.get("price_eur"),
+                      "unit_price": offer.get("unit_price_eur"),
+                      "unit": offer.get("unit_price_per"),
+                      "valid_until": offer.get("valid_until"),
+                      "availability": offer.get("availability"),
+                      "doubt": offer.get("price_doubt"),
+                  "store_id": offer.get("store_id"),
+                  "store_address": offer.get("store_address"),
+                  "store_name": offer.get("store_name"),
+                  "flyer_page": offer.get("flyer_page"),
+                  "flyer_id": offer.get("flyer_id"),
+                  "flyer_edition": offer.get("flyer_edition"),
+                  "flyer_title": offer.get("flyer_title"),
+                  "store_id": offer.get("store_id"),
+                  "store_address": offer.get("store_address"),
+                  "store_name": offer.get("store_name"),
+                  })
+          # Comprueba qué ediciones de folleto reconoce el proveedor para cada cadena.
+          flyers_url = "https://quecomprar.org/api/v1/flyers"
+          for chain in ("Carrefour", "Dia", "DIA", "Eroski"):
+              response = requests.get(
+                  flyers_url, params={"city": "Valencia", "store": chain, "limit": 10},
+                  headers=headers, timeout=20,
+              )
+              response.raise_for_status()
+              data = response.json()
+              print(f"\n[FOLLETOS] {chain}: {data.get('total_flyers')} ediciones")
+              for flyer in data.get("flyers", [])[:3]:
+                  print({
+                      "store": flyer.get("store"),
+                      "valid_from": flyer.get("valid_from"),
+                      "valid_until": flyer.get("valid_until"),
+                      "offers": flyer.get("offers"),
+                      "nearest_store": flyer.get("nearest_store"),
+                      "flyer_id": flyer.get("id"),
+                      "title": flyer.get("title"),
+                      "edition": flyer.get("edition"),
+                      "city": flyer.get("city"),
+                      "store_id": flyer.get("store_id"),
+                      "store_address": flyer.get("store_address"),
+                      "store_name": flyer.get("store_name"),
+                      "url": flyer.get("url"),
+                      "raw": flyer,
+                  })
+          # Comprueba sucursales elegidas con municipio y coordenadas aproximadas.
+          for label, lat, lon, chain in [
+              ("DIA 1671", 39.47261, -0.37936, "Dia"),
+              ("EROSKI Marques Dos Aguas", 39.47210, -0.37660, "Eroski"),
+          ]:
+              response = requests.get(
+                  base,
+                  params={"query": "queso", "city": "Valencia",
+                          "latitude": lat, "longitude": lon, "radius_km": 3,
+                          "stores": chain, "sort": "unit_price", "limit": 25},
+                  headers=headers, timeout=20,
+              )
+              response.raise_for_status()
+              data = response.json()
+              print(f"\\n[{label}] tiendas cercanas:", data.get("nearest_stores"))
+              print(f"[{label}] ofertas:", [
+                  (o.get("name"), o.get("price_eur"), o.get("unit_price_eur"),
+                   o.get("unit_price_per"), o.get("valid_until"),
+                   o.get("flyer_id"), o.get("flyer_edition"),
+                   o.get("store_id"), o.get("store_name"), o.get("store_address"))
+                  for o in data.get("offers", [])[:8]
+              ])
+          PY
+
+      - name: Validar integración real Eroski City Marqués Dos Aguas
+        env:
+          PYTHONPATH: backend
+        run: |
+          python - <<'PY'
+          import json
+          from app.buscador_supermercados import service
+
+          class EmptyScraper:
+              code = "empty"
+              display_name = "Sin catálogo de prueba"
+              def __init__(self):
+                  pass
+              def search(self, query):
+                  return []
+              def close(self):
+                  pass
+
+          service.SEARCHERS = (EmptyScraper,)
+          result = service.search_supermarkets("arroz", postal_code="46002")
+          print(json.dumps(result, ensure_ascii=False, indent=2))
+          winner = result.get("cheapest")
+          if not winner or winner.get("supermarket_code") != "eroski":
+              raise SystemExit("No se ha podido validar una oferta Eroski City para Marqués Dos Aguas.")
+          if winner.get("flyer_edition") != "eroski/supermercados/city":
+              raise SystemExit("La edición del folleto no corresponde a Eroski City.")
+          if winner.get("store_specific_stock_verified") is not False:
+              raise SystemExit("No se debe afirmar que las existencias están verificadas.")
+          if winner.get("promotion_min_quantity") != 2:
+              raise SystemExit("Debe indicarse que la promoción exige comprar dos unidades.")
+          PY
