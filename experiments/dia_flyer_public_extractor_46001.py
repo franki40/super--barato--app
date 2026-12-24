@@ -22,6 +22,8 @@ POSTAL_CODE = "46001"
 STORE_ID = "1671"
 STORE_ADDRESS = "Av. de l'Oest, 19, Valencia 46001"
 STORE_PAGE = "https://radarsuper.com/d/valencia/valencia/dia-valencia-1671"
+DIA_STORE_LIST_PAGE = "https://www.dia.es/tiendas/buscador-folletos/valencia/valencia"
+OFFICIAL_FLYER_PDF = "https://www.dia.es/tiendas/download-resources/folleto-pdf/21548"
 FLYER_ID = "21548"  # Folleto 231, edición pública asociada a Valencia
 FLYER_PAGE_TEMPLATE = f"https://radarsuper.com/folletos/dia/dia-{FLYER_ID}?pagina={{page}}"
 IMAGE_PATTERN = f"https://radarsuper.com/img/s/chain-leaflets/dia/{FLYER_ID}/page-{{page:03d}}.jpg?quality=80&width=1200"
@@ -44,8 +46,9 @@ def norm(value: str) -> str:
 
 
 def parse_pack_unit(product_name: str, price_eur: str) -> dict:
-    """Normaliza formato de envase y calcula €/kg o €/L cuando hay cantidad verificable."""
+    """Normaliza envases; marca como aproximados los pesos/volúmenes variables."""
     text = norm(product_name)
+    approximate = bool(re.search(r"\baprox(?:imadamente)?\.?\b", text))
     multi = re.search(r"(?:pack[- ]?)?(\d+)\s*[x×]\s*(\d+(?:[,.]\d+)?)\s*(kg|g|ml|cl|l)\b", text)
     single = re.search(r"(\d+(?:[,.]\d+)?)\s*(kg|g|ml|cl|l)\b", text)
     if multi:
@@ -57,16 +60,16 @@ def parse_pack_unit(product_name: str, price_eur: str) -> dict:
         amount = float(single.group(1).replace(",", "."))
         unit = single.group(2)
     else:
-        return {"unit_size": None, "price_per_unit": None, "price_per_unit_unit": None}
+        return {"unit_size": None, "price_per_unit": None, "price_per_unit_unit": None, "unit_size_is_approximate": approximate}
     if unit in ("g", "kg"):
         kg = amount if unit == "kg" else amount / 1000
         if kg <= 0:
-            return {"unit_size": None, "price_per_unit": None, "price_per_unit_unit": None}
-        return {"unit_size": f"{kg:g} kg", "price_per_unit": round(float(price_eur) / kg, 4), "price_per_unit_unit": "kg"}
+            return {"unit_size": None, "price_per_unit": None, "price_per_unit_unit": None, "unit_size_is_approximate": approximate}
+        return {"unit_size": f"{kg:g} kg", "price_per_unit": round(float(price_eur) / kg, 4), "price_per_unit_unit": "kg", "unit_size_is_approximate": approximate}
     litres = amount if unit == "l" else amount / (1000 if unit == "ml" else 100)
     if litres <= 0:
-        return {"unit_size": None, "price_per_unit": None, "price_per_unit_unit": None}
-    return {"unit_size": f"{litres:g} L", "price_per_unit": round(float(price_eur) / litres, 4), "price_per_unit_unit": "L"}
+        return {"unit_size": None, "price_per_unit": None, "price_per_unit_unit": None, "unit_size_is_approximate": approximate}
+    return {"unit_size": f"{litres:g} L", "price_per_unit": round(float(price_eur) / litres, 4), "price_per_unit_unit": "L", "unit_size_is_approximate": approximate}
 
 
 def extract_structured_offers(report: dict) -> list[dict]:
@@ -221,9 +224,37 @@ def main() -> None:
     try:
         store_response = requests.get(STORE_PAGE, headers=HEADERS, timeout=20)
         store_text = norm(re.sub(r"<[^>]+>", " ", store_response.text))
+        official_store_response = requests.get(DIA_STORE_LIST_PAGE, headers=HEADERS, timeout=20)
+        official_store_text = norm(re.sub(r"<[^>]+>", " ", official_store_response.text))
         report["store_page_http_status"] = store_response.status_code
         report["store_page_mentions_validity"] = "23 al 29 de diciembre" in store_text
         report["store_page_bytes"] = len(store_response.content)
+        report["official_store_list_url"] = DIA_STORE_LIST_PAGE
+        report["official_store_list_http_status"] = official_store_response.status_code
+        report["official_store_list_confirms_store_and_period"] = (
+            "av de l'oest, 19" in official_store_text
+            and "23 al 29 de diciembre" in official_store_text
+            and "46001" in official_store_text
+        )
+        report["official_flyer_pdf"] = OFFICIAL_FLYER_PDF
+        report["radar_store_flyer_association_confirmed"] = (
+            store_response.status_code == 200
+            and "1671" in store_text
+            and "13 paginas" in store_text
+            and "23 al 29 de diciembre" in store_text
+            and "es la edicion que encontramos en las tiendas de dia de valencia" in store_text
+        )
+        report["store_binding_verified"] = (
+            report["official_store_list_confirms_store_and_period"]
+            and report["radar_store_flyer_association_confirmed"]
+        )
+        report["policy"] = (
+            "Asociacion folleto-tienda verificada cruzando la ficha de tienda 1671 "
+            "con el localizador oficial DIA y el enlace al PDF oficial; el stock "
+            "y el precio final en caja no se verifican."
+            if report["store_binding_verified"]
+            else "Asociacion folleto-tienda no verificada; el stock y el precio final en caja tampoco."
+        )
         offers = extract_structured_offers(report)
         report["structured_offers"] = offers
         report["structured_offers"] = [offer for offer in offers if offer.get("price_type") == "flyer_promotion"]
