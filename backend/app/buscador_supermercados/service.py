@@ -144,6 +144,22 @@ def _is_eroski_city_marques(item: dict[str, Any]) -> bool:
     )
 
 
+def _is_eroski_marques_store(store: dict[str, Any] | None) -> bool:
+    """Solo acepta la sucursal Marqués Dos Aguas identificada por Places."""
+    if not store:
+        return False
+    name = _normalise(str(store.get("name") or ""))
+    address = _normalise(str(store.get("address") or ""))
+    return (
+        "eroski" in name
+        and "marques" in name
+        and "dos" in name
+        and ("aguas" in name or "aigues" in name)
+        and "marques" in address
+        and ("aguas" in address or "aigues" in address)
+    )
+
+
 def search_supermarkets(
     query: str,
     postal_code: str | None = None,
@@ -341,6 +357,64 @@ def search_supermarkets(
                 "supermarket": "Eroski Marqués de Dos Aguas",
                 "error": str(exc)[:500],
             })
+
+
+    # GPS: el folleto Eroski City solo se asocia si Google Places identifica
+    # expresamente la sucursal Marqués Dos Aguas dentro del radio del usuario.
+    # No usamos la tienda Mislata que pueda devolver el proveedor de folletos.
+    if latitude is not None and expected_unit is not None:
+        eroski_store = nearby_store_by_chain.get("eroski")
+        if _is_eroski_marques_store(eroski_store):
+            try:
+                flyer_report = fetch_flyer_offers(
+                    cleaned, chains=("Eroski",), latitude=latitude,
+                    longitude=longitude, radius_km=radius_km,
+                )
+                for item in flyer_report.get("offers", []):
+                    if not _is_relevant_flyer(cleaned, item):
+                        continue
+                    if not _is_eroski_city_marques(item) or item.get("review_required"):
+                        continue
+                    unit = str(item.get("price_per_unit_unit") or "").casefold()
+                    normalised_unit = "L" if unit == "l" else unit
+                    if normalised_unit != expected_unit:
+                        continue
+                    if not _unit_is_verified("eroski", item.get("unit_size"), expected_unit):
+                        continue
+                    candidates.append({
+                        "supermarket_code": "eroski",
+                        "supermarket": f"Eroski — {eroski_store.get('name')}",
+                        "external_id": item["external_id"],
+                        "name": item["name"],
+                        "brand": item.get("brand"),
+                        "unit_size": item.get("unit_size"),
+                        "price": item["price"],
+                        "price_per_unit": item["price_per_unit"],
+                        "price_per_unit_unit": expected_unit,
+                        "url": item["url"],
+                        "image_url": item.get("image_url"),
+                        "store_address": eroski_store.get("address"),
+                        "nearby_store_name": eroski_store.get("name"),
+                        "distance_km": eroski_store.get("distance_km"),
+                        "store_flyer_association_verified": True,
+                        "store_specific_stock_verified": False,
+                        "availability_note": "Folleto Eroski City asociado a la sucursal identificada dentro del radio; existencias del producto no verificadas.",
+                        "source": "Qué Comprar",
+                        "attribution_url": item.get("attribution_url"),
+                        "valid_from": item.get("valid_from"),
+                        "valid_until": item.get("valid_until"),
+                        "flyer_edition": item.get("flyer_edition"),
+                        "conditions": item.get("conditions"),
+                        "promotion_min_quantity": item.get("promotion_min_quantity", 1),
+                        "requires_loyalty_card": item.get("requires_loyalty_card", False),
+                    })
+            except Exception as exc:
+                logger.warning("Búsqueda GPS de folleto Eroski City fallida: %s", exc)
+                errors.append({
+                    "supermarket_code": "eroski",
+                    "supermarket": "Eroski Marqués de Dos Aguas",
+                    "error": str(exc)[:500],
+                })
 
     # Solo llegan aquí candidatos cuya unidad ha sido verificada para su fuente.
     comparable = [
