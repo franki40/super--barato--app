@@ -138,6 +138,7 @@ def test_two_for_one_is_calculated_and_future_cheque_is_ignored():
     assert offer["price"] == 2.745
     assert offer["price_per_unit"] == 2.745
     assert offer["promotion_type"] == "2x1"
+    assert offer["promotion_min_quantity"] == 2
     assert offer["review_required"] is False
 
 
@@ -148,6 +149,7 @@ def test_three_for_two_uses_two_thirds_of_regular_price():
     )
     assert round(offer["price_per_unit"], 2) == 3.33
     assert offer["promotion_type"] == "3x2"
+    assert offer["promotion_min_quantity"] == 3
     assert offer["review_required"] is False
 
 
@@ -158,6 +160,7 @@ def test_second_unit_seventy_percent_discount_uses_average_pair_price():
     )
     assert round(offer["price_per_unit"], 4) == 4.7125
     assert offer["promotion_type"] == "segunda unidad -70%"
+    assert offer["promotion_min_quantity"] == 2
     assert offer["review_required"] is False
 
 
