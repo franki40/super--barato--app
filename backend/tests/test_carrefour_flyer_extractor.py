@@ -81,6 +81,36 @@ class CarrefourFlyerExtractorTests(unittest.TestCase):
         self.assertEqual(offers[0]["price_per_unit"], 15.8413)
         self.assertEqual(offers[0]["price_per_unit_unit"], "kg")
 
+    def test_pack_count_without_weight_is_compared_per_item(self):
+        html = """
+        <html><body>
+          <p>Productos y precios leídos automáticamente de la página 19 del folleto.</p>
+          <p>Queso en porciones LA VACA QUE RIE Pack 24 unidades</p>
+          <p>3,79 €</p>
+          <a>Ver ficha e histórico →</a>
+        </body></html>
+        """
+        offers = extract_page(html, 19, "https://example.test/page/19")
+        self.assertEqual(len(offers), 1)
+        self.assertEqual(offers[0]["unit_size"], "24 unidades")
+        self.assertEqual(offers[0]["price_per_unit"], 0.1579)
+        self.assertEqual(offers[0]["price_per_unit_unit"], "unidad")
+
+    def test_ocr_letter_i_is_normalized_to_litre(self):
+        html = """
+        <html><body>
+          <p>Productos y precios leídos automáticamente de la página 22 del folleto.</p>
+          <p>Leche semidesnatada CENTRAL LECHERA ASTURIANA 1I</p>
+          <p>1,09 €</p>
+          <a>Ver ficha e histórico →</a>
+        </body></html>
+        """
+        offers = extract_page(html, 22, "https://example.test/page/22")
+        self.assertEqual(len(offers), 1)
+        self.assertEqual(offers[0]["unit_size"], "1 L")
+        self.assertEqual(offers[0]["price_per_unit"], 1.09)
+        self.assertEqual(offers[0]["price_per_unit_unit"], "L")
+
     def test_image_ocr_attaches_three_for_two_to_nearest_product(self):
         offers = [{
             "product_name_candidate": "Turrón SUCHARD 230 g",
