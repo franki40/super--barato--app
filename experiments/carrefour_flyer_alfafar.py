@@ -303,7 +303,10 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> dict:
         ]
         if promo_idx in used_promo_lines:
             status = "badge_already_used"
-        elif nearest_distance > 180:
+        elif nearest_distance > (
+            260 if re.search(r"\bcomprando\s*[23]\b", norm(str(nearest.get("text", ""))))
+            else 180
+        ):
             status = "badge_too_far"
         elif competitor_distances and min(competitor_distances) <= nearest_distance:
             status = "another_product_is_closer"
