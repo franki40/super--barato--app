@@ -189,6 +189,9 @@ class CarrefourFlyerExtractorTests(unittest.TestCase):
         self.assertEqual(len(offers), 1)
         self.assertEqual(offers[0]["promotion"]["type"], "3x2")
         self.assertEqual(offers[0]["promotion"]["minimum_quantity"], 3)
+        self.assertIsNone(offers[0]["effective_price"])
+        self.assertIsNone(offers[0]["effective_price_per_unit"])
+        self.assertTrue(offers[0]["effective_price_requires_basket"])
 
 
     def test_promotion_in_other_column_is_not_attached(self):
