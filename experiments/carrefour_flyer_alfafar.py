@@ -26,7 +26,9 @@ OFFICIAL_FLYER_ROUTE_ID = "0001"
 STORE_ADDRESS = "Avenida de la Albufera, s/n, 46910 Alfafar"
 STORE_PAGE = "https://www.carrefour.es/tiendas-carrefour/hipermercados/carrefour/alfafar_valencia.aspx"
 OFFICIAL_STORE_FLYER_PAGE = "https://www.carrefour.es/0001/folletos.e"
-FLYER_ID = "7930-3x2"
+FLYER_ID = "8151-3x2"
+FLYER_IMAGE_ID = "8151"
+FLYER_PAGE_COUNT = 84
 FLYER_TEMPLATE = f"https://radarsuper.com/folletos/carrefour/{FLYER_ID}?pagina={{page}}"
 OUT = Path("carrefour-flyer-alfafar.json")
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; SuperBaratoResearch/1.0)"}
@@ -424,8 +426,8 @@ def main() -> None:
         "flyer_id": FLYER_ID,
         "flyer_page": FLYER_TEMPLATE.format(page=1),
         "generated_at": datetime.now().astimezone().isoformat(),
-        "expected_validity": "2026-12-11/2026-12-28",
-        "store_flyer_association": "official_store_page_links_to_store_flyer_route_but_extracted_flyer_identity_not_verified",
+        "expected_validity": "2026-12-29/2027-01-13",
+        "store_flyer_association": "third_party_store_listing_associates_current_national_flyer_but_official_store_flyer_identity_not_verified",
         "store_binding_verified": False,
         "stock_verified": False,
         "pages_read": 0,
@@ -446,7 +448,7 @@ def main() -> None:
     session.headers.update(HEADERS)
     report["official_store_flyer_probe"] = probe_official_store_flyer(session)
     try:
-        for page_no in range(1, 97):
+        for page_no in range(1, FLYER_PAGE_COUNT + 1):
             url = FLYER_TEMPLATE.format(page=page_no)
             response = session.get(url, timeout=18)
             if response.status_code == 404:
@@ -462,7 +464,7 @@ def main() -> None:
                 report["ocr_pages_skipped_irrelevant"] += 1
             else:
                 image_url = (
-                    f"https://radarsuper.com/img/s/chain-leaflets/carrefour/7930/"
+                    f"https://radarsuper.com/img/s/chain-leaflets/carrefour/{FLYER_IMAGE_ID}/"
                     f"page-{page_no:03d}.jpg?quality=80&width=1200"
                 )
                 try:
