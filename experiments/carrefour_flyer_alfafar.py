@@ -30,6 +30,12 @@ FLYER_ID = "8151-3x2"
 FLYER_IMAGE_ID = "8151"
 FLYER_PAGE_COUNT = 84
 FLYER_TEMPLATE = f"https://radarsuper.com/folletos/carrefour/{FLYER_ID}?pagina={{page}}"
+# Respaldo público Kimbino para páginas cuyo JPG no está disponible en RadarSuper.
+# Se limita a páginas alimentarias no alcohólicas revisadas visualmente.
+KIMBINO_FALLBACK_IMAGES = {
+    38: "https://eu.kimbicdn.com/es/data/2/100272/37.jpg?t=1798527884",
+    40: "https://eu.kimbicdn.com/es/data/2/100272/39.jpg?t=1798527884",
+}
 OUT = Path("carrefour-flyer-alfafar.json")
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; SuperBaratoResearch/1.0)"}
 PRICE_RE = re.compile(r"(?<!\d)(\d{1,3}[,.]\d{2})\s*€")
@@ -418,6 +424,30 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> dict:
     )
     return diagnostics
 
+def fetch_flyer_page_image(session: requests.Session, page_no: int) -> tuple[bytes, str]:
+    """Descarga la imagen de RadarSuper y usa un respaldo público permitido si falta."""
+    radar_url = (
+        f"https://radarsuper.com/img/s/chain-leaflets/carrefour/{FLYER_IMAGE_ID}/"
+        f"page-{page_no:03d}.jpg?quality=80&width=1200"
+    )
+    urls = [radar_url]
+    fallback = KIMBINO_FALLBACK_IMAGES.get(page_no)
+    if fallback:
+        urls.append(fallback)
+    errors = []
+    for image_url in urls:
+        try:
+            response = session.get(image_url, timeout=18)
+            response.raise_for_status()
+            # No aceptar una página HTML de error como si fuera una imagen.
+            image = Image.open(BytesIO(response.content))
+            image.verify()
+            return response.content, image_url
+        except Exception as exc:
+            errors.append(f"{image_url}: {type(exc).__name__}")
+    raise requests.RequestException("; ".join(errors))
+
+
 def probe_official_store_flyer(session: requests.Session) -> dict:
     """Comprueba la ruta pública oficial sin intentar sortear bloqueos."""
     try:
@@ -484,16 +514,12 @@ def main() -> None:
             if not grocery_offers:
                 report["ocr_pages_skipped_irrelevant"] += 1
             else:
-                image_url = (
-                    f"https://radarsuper.com/img/s/chain-leaflets/carrefour/{FLYER_IMAGE_ID}/"
-                    f"page-{page_no:03d}.jpg?quality=80&width=1200"
-                )
                 try:
-                    image_response = session.get(image_url, timeout=18)
-                    image_response.raise_for_status()
-                    ocr_lines = ocr_image_lines(image_response.content)
+                    image_bytes, image_source_url = fetch_flyer_page_image(session, page_no)
+                    ocr_lines = ocr_image_lines(image_bytes)
                     page_diagnostics = attach_image_promotions(grocery_offers, ocr_lines)
                     page_diagnostics["page"] = page_no
+                    page_diagnostics["image_source_url"] = image_source_url
                     page_diagnostics["ocr_line_count"] = len(ocr_lines)
                     page_diagnostics["ocr_lines_preview"] = ocr_lines[:80]
                     report["promotion_ocr_diagnostics"].append(page_diagnostics)
