@@ -103,9 +103,11 @@ class CarrefourFlyerExtractorTests(unittest.TestCase):
         attach_image_promotions(offers, lines)
         self.assertEqual(offers[0]["promotion"]["type"], "3x2")
         self.assertEqual(offers[0]["promotion"]["minimum_quantity"], 3)
-        self.assertEqual(offers[0]["effective_price"], 3.2667)
-        self.assertEqual(offers[0]["effective_price_per_unit"], 14.2029)
-        self.assertEqual(offers[0]["effective_price_per_unit_unit"], "kg")
+        self.assertIsNone(offers[0]["effective_price"])
+        self.assertIsNone(offers[0]["effective_price_per_unit"])
+        self.assertTrue(offers[0]["effective_price_requires_basket"])
+        self.assertEqual(offers[0]["promotion"]["discount_rule"], "lowest_price_free")
+        self.assertIsNone(offers[0]["promotion"]["effective_unit_factor"])
         self.assertNotIn("promotion", offers[1])
 
     def test_detects_three_for_two_from_explicit_three_unit_total_in_flyer(self):
@@ -126,8 +128,11 @@ class CarrefourFlyerExtractorTests(unittest.TestCase):
         diagnostics = attach_image_promotions(offers, lines)
         self.assertEqual(offers[0]["promotion"]["type"], "3x2")
         self.assertEqual(offers[0]["promotion"]["minimum_quantity"], 3)
-        self.assertEqual(offers[0]["effective_price"], 3.2667)
-        self.assertEqual(offers[0]["effective_price_per_unit"], 14.2029)
+        self.assertIsNone(offers[0]["effective_price"])
+        self.assertIsNone(offers[0]["effective_price_per_unit"])
+        self.assertTrue(offers[0]["effective_price_requires_basket"])
+        self.assertEqual(offers[0]["promotion"]["discount_rule"], "lowest_price_free")
+        self.assertIsNone(offers[0]["promotion"]["effective_unit_factor"])
         self.assertEqual(diagnostics["promotion_count_attached"], 1)
 
     def test_does_not_infer_three_for_two_when_total_does_not_match_two_units(self):
@@ -233,8 +238,14 @@ class CarrefourFlyerExtractorTests(unittest.TestCase):
         ]
         diagnostics = attach_image_promotions(offers, lines)
         self.assertEqual(offers[0]["promotion"]["type"], "second_unit_70_percent")
-        self.assertEqual(offers[0]["effective_price"], 4.8035)
-        self.assertEqual(offers[0]["effective_price_per_unit"], 4.8035)
+        self.assertIsNone(offers[0]["effective_price"])
+        self.assertIsNone(offers[0]["effective_price_per_unit"])
+        self.assertTrue(offers[0]["effective_price_requires_basket"])
+        self.assertEqual(
+            offers[0]["promotion"]["discount_rule"],
+            "discount_on_lower_priced_second_unit",
+        )
+        self.assertIsNone(offers[0]["promotion"]["effective_unit_factor"])
         self.assertEqual(diagnostics["promotion_count_attached"], 1)
 
     def test_deferred_chequeahorro_is_not_an_immediate_discount(self):
