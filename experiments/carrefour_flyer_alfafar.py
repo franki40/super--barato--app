@@ -66,6 +66,8 @@ def norm(value: str) -> str:
 
 def pack_unit(name: str, price: float, block: str) -> dict:
     text = norm(name + " " + block)
+    # OCR confunde a veces la L final de "1L" con una I mayúscula.
+    text = re.sub(r"(?<=\\d)i\\b", "l", text)
     # Si el folleto fija el precio por kg/litro, esa base prevalece sobre
     # menciones de caja (p. ej. caja de 2 kg a 8,89 €/kg).
     if re.search(r"\b(?:el kg|por kg|kilo)\b", text):
@@ -98,6 +100,20 @@ def pack_unit(name: str, price: float, block: str) -> dict:
             return {"unit_size": f"{kg:g} kg", "price_per_unit": round(price / kg, 4), "price_per_unit_unit": "kg"} if kg > 0 else {}
         litres = amount if unit == "l" else amount / (1000 if unit == "ml" else 100)
         return {"unit_size": f"{litres:g} L", "price_per_unit": round(price / litres, 4), "price_per_unit_unit": "L"} if litres > 0 else {}
+    # Si el envase solo indica número de unidades (p. ej. 24 porciones,
+    # 30 cápsulas o 136 pañales), comparar por unidad individual.
+    count_match = re.search(
+        r"\\bpack\\s*(\\d+)\\s*(?:unidades?|uds?|capsulas?|panales?)\\b",
+        text,
+    )
+    if count_match:
+        count = int(count_match.group(1))
+        if count > 0:
+            return {
+                "unit_size": f"{count} unidades",
+                "price_per_unit": round(price / count, 4),
+                "price_per_unit_unit": "unidad",
+            }
     return {"unit_size": None, "price_per_unit": None, "price_per_unit_unit": None}
 
 
