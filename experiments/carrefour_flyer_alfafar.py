@@ -172,11 +172,11 @@ def extract_page(html: str, page_no: int, url: str) -> list[dict]:
         )
         promo = None
         if re.search(r"\b3\s*[x×]\s*2\b", block_text, re.I):
-            promo = {"type": "3x2", "minimum_quantity": 3, "effective_unit_factor": 2 / 3}
+            promo = {"type": "3x2", "minimum_quantity": 3, "discount_rule": "lowest_price_free", "effective_unit_factor": None}
         elif re.search(r"\b2\s*[x×]\s*1\b", block_text, re.I):
-            promo = {"type": "2x1", "minimum_quantity": 2, "effective_unit_factor": 0.5}
+            promo = {"type": "2x1", "minimum_quantity": 2, "discount_rule": "lowest_price_free", "effective_unit_factor": None}
         elif re.search(r"2(?:ª|a)\s*unidad\s*-?\s*50\s*%", block_text, re.I):
-            promo = {"type": "second_unit_50_percent", "minimum_quantity": 2, "effective_unit_factor": 0.75}
+            promo = {"type": "second_unit_50_percent", "minimum_quantity": 2, "discount_rule": "50_percent_on_lower_priced_second_unit", "effective_unit_factor": None}
 
         unit = pack_unit(names[0], flyer_price, block_text)
         offers.append({
@@ -338,9 +338,9 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> dict:
 
         promotion = None
         if re.search(r"\b3\s*[x×]\s*2\b", promo_norm):
-            promotion = {"type": "3x2", "minimum_quantity": 3, "effective_unit_factor": 2 / 3}
+            promotion = {"type": "3x2", "minimum_quantity": 3, "discount_rule": "lowest_price_free", "effective_unit_factor": None}
         elif re.search(r"\b2\s*[x×]\s*1\b", promo_norm):
-            promotion = {"type": "2x1", "minimum_quantity": 2, "effective_unit_factor": 0.5}
+            promotion = {"type": "2x1", "minimum_quantity": 2, "discount_rule": "lowest_price_free", "effective_unit_factor": None}
         elif re.search(r"\bcomprando\s*3\b", promo_norm):
             # Algunos folletos no imprimen "3x2": expresan el precio total
             # de las tres unidades. Solo lo clasificamos como 3x2 si ese total
@@ -360,7 +360,7 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> dict:
                 if abs(candidate_factor - (2 / 3)) <= 0.035:
                     factor = 2 / 3
             if factor is not None:
-                promotion = {"type": "3x2", "minimum_quantity": 3, "effective_unit_factor": factor}
+                promotion = {"type": "3x2", "minimum_quantity": 3, "discount_rule": "lowest_price_free", "effective_unit_factor": None}
         else:
             second = re.search(r"(?:(?:2ª|2a|segunda))\s*unidad.{0,45}?(\d{1,2})\s*%", promo_norm)
             if second:
@@ -368,7 +368,9 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> dict:
                 promotion = {
                     "type": f"second_unit_{discount}_percent",
                     "minimum_quantity": 2,
-                    "effective_unit_factor": 1 - discount / 200,
+                    "discount_rule": "discount_on_lower_priced_second_unit",
+                    "discount_percent": discount,
+                    "effective_unit_factor": None,
                 }
         if not promotion:
             record["status"] = "badge_context_has_no_supported_promotion"
@@ -378,12 +380,9 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> dict:
 
         used_promo_lines.add(promo_idx)
         offer["promotion"] = promotion
-        offer["effective_price"] = round(float(offer["price_eur"]) * promotion["effective_unit_factor"], 4)
-        if offer.get("price_per_unit") is not None and offer.get("price_per_unit_unit"):
-            offer["effective_price_per_unit"] = round(
-                float(offer["price_per_unit"]) * promotion["effective_unit_factor"], 4
-            )
-            offer["effective_price_per_unit_unit"] = offer["price_per_unit_unit"]
+        offer["effective_price"] = None
+        offer["effective_price_per_unit"] = None
+        offer["effective_price_requires_basket"] = True
         offer["promotion_evidence"] = promo_text[:500]
         offer["promotion_source"] = "flyer_image_ocr"
         offer["promotion_review_required"] = True
