@@ -211,6 +211,19 @@ class CarrefourFlyerExtractorTests(unittest.TestCase):
         self.assertEqual(offers[0]["promotion"]["type"], "3x2")
         self.assertNotIn("promotion", offers[1])
 
+    def test_distant_promotion_badge_is_not_attached(self):
+        offers = [{
+            "product_name_candidate": "Queso tierno en lonchas Carrefour Classic 250 g",
+            "price_eur": 2.45,
+        }]
+        lines = [
+            {"text": "Queso tierno", "top": 1189, "left": 133},
+            {"text": "También en 3x2", "top": 1189, "left": 355},
+        ]
+        diagnostics = attach_image_promotions(offers, lines)
+        self.assertNotIn("promotion", offers[0])
+        self.assertEqual(diagnostics["assignments"][0]["status"], "badge_too_far")
+
     def test_one_promotion_badge_cannot_be_reused_by_two_offers(self):
         offers = [{
             "product_name_candidate": "Vino Ribera del Duero EMINA Roble 75 cl",
