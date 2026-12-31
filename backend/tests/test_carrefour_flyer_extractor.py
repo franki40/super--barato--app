@@ -1,9 +1,16 @@
 import unittest
 
-from experiments.carrefour_flyer_alfafar import attach_image_promotions, extract_page
+from experiments.carrefour_flyer_alfafar import KIMBINO_FALLBACK_IMAGES, attach_image_promotions, extract_page
 
 
 class CarrefourFlyerExtractorTests(unittest.TestCase):
+    def test_public_image_fallback_only_covers_reviewed_non_alcohol_pages(self):
+        self.assertIn(38, KIMBINO_FALLBACK_IMAGES)
+        self.assertIn(40, KIMBINO_FALLBACK_IMAGES)
+        # No se incorpora OCR de las páginas de cerveza ni de devolución diferida.
+        self.assertNotIn(42, KIMBINO_FALLBACK_IMAGES)
+        self.assertNotIn(43, KIMBINO_FALLBACK_IMAGES)
+
     def test_extracts_flyer_price_and_keeps_online_price_separate(self):
         html = """
         <html><body>
