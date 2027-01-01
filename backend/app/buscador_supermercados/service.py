@@ -12,6 +12,7 @@ from app.scrapers.mercadona import MercadonaScraper
 from app.scrapers.consum import ConsumScraper
 from app.buscador_supermercados.lidl_api import LidlApiSearch
 from app.buscador_supermercados.quecomprar_api import fetch_flyer_offers
+from app.buscador_supermercados.carrefour_alfafar import fetch_carrefour_alfafar_offers
 
 logger = logging.getLogger(__name__)
 # No se modifican los scrapers de Mercadona ni Consum.
@@ -296,6 +297,66 @@ def search_supermarkets(
                 })
         except Exception as exc:
             logger.warning("Búsqueda de folleto Carrefour Alfafar fallida: %s", exc)
+            errors.append({
+                "supermarket_code": "carrefour",
+                "supermarket": "Carrefour Alfafar",
+                "error": str(exc)[:500],
+            })
+
+
+    # Respaldo Carrefour Alfafar: solo dos precios del folleto pasan el filtro
+    # de evidencia explícita "Mismo precio que en tienda" y coincidencia exacta
+    # entre importe de folleto y precio comunicado como precio de tienda.
+    # El snapshot caduca automáticamente el 13/01/2027; no se presume stock.
+    carrefour_store = nearby_store_by_chain.get("carrefour") if latitude is not None else None
+    carrefour_gps_match = bool(
+        carrefour_store and _is_carrefour_alfafar({
+            "nearest_store_name": carrefour_store.get("name"),
+            "nearest_store_address": carrefour_store.get("address"),
+        })
+    )
+    if expected_unit == "kg" and (
+        postal_code == "46910" or carrefour_gps_match
+    ):
+        try:
+            verified_flyer_offers = fetch_carrefour_alfafar_offers(
+                cleaned,
+                store=carrefour_store if latitude is not None else None,
+            )
+            for item in verified_flyer_offers:
+                if not _is_relevant_flyer(cleaned, item):
+                    continue
+                if item.get("unit") != expected_unit:
+                    continue
+                candidates.append({
+                    "supermarket_code": "carrefour",
+                    "supermarket": "Carrefour Alfafar",
+                    "external_id": f"carrefour-alfafar-flyer:{item['page']}:{item['name']}",
+                    "name": item["name"],
+                    "brand": item.get("brand"),
+                    "unit_size": item["unit_size"],
+                    "price": item["effective_price"],
+                    "regular_price": item["price"],
+                    "price_per_unit": item["effective_price_per_unit"],
+                    "price_per_unit_unit": expected_unit,
+                    "url": item["flyer_url"],
+                    "image_url": None,
+                    "store_address": item["store_address"],
+                    "store_flyer_association_verified": True,
+                    "store_specific_stock_verified": False,
+                    "availability_note": item["availability_note"],
+                    "source": item["source"],
+                    "attribution_url": item["source_url"],
+                    "valid_from": item["valid_from"],
+                    "valid_until": item["valid_until"],
+                    "conditions": item.get("promotion"),
+                    "promotion_min_quantity": item["minimum_quantity"],
+                    "requires_loyalty_card": False,
+                    "price_evidence": item["price_evidence"],
+                    "effective_price_requires_basket": item["effective_price_requires_basket"],
+                })
+        except Exception as exc:
+            logger.warning("Búsqueda del folleto Carrefour Alfafar (respaldo) fallida: %s", exc)
             errors.append({
                 "supermarket_code": "carrefour",
                 "supermarket": "Carrefour Alfafar",
