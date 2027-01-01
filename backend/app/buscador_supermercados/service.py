@@ -37,7 +37,7 @@ def _expected_unit(query: str) -> str | None:
         return "docena"
     if category in {"leche", "aceite"}:
         return "L"
-    if category in {"arroz", "pasta", "yogur"}:
+    if category in {"arroz", "pasta", "yogur", "jamon"}:
         return "kg"
     return None
 
