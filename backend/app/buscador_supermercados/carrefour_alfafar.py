@@ -6,7 +6,8 @@ No se afirma stock. El snapshot caduca al terminar la vigencia del folleto.
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 from typing import Any
 
 STORE_NAME = "Carrefour Alfafar"
@@ -60,7 +61,7 @@ def fetch_carrefour_alfafar_offers(
     Para GPS exige que Places identifique la sucursal de Alfafar.
     Para CP, el llamador debe haber comprobado el CP 46910.
     """
-    today = as_of or date.today()
+    today = as_of or datetime.now(ZoneInfo("Europe/Madrid")).date()
     if not (VALID_FROM <= today <= VALID_UNTIL):
         return []
     if store is not None:
