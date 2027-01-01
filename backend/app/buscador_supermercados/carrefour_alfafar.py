@@ -67,7 +67,9 @@ def fetch_carrefour_alfafar_offers(
     if store is not None:
         name = str(store.get("name") or "").casefold()
         address = str(store.get("address") or "").casefold()
-        if "carrefour" not in name or "alfafar" not in name:
+        # Places puede devolver el nombre genérico "Carrefour"; la dirección
+        # exacta de Alfafar es suficiente para identificar la sucursal.
+        if "carrefour" not in name:
             return []
         if "albufera" not in address or "alfafar" not in address:
             return []

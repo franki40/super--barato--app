@@ -50,6 +50,25 @@ def test_gps_accepts_alfafar_store_address():
     offers = fetch_carrefour_alfafar_offers(
         "yogur griego", as_of=date(2027, 1, 1), store=store
     )
-    assert len(offers) == 1
-    assert offers[0]["store_flyer_association_verified"] is True
-    assert offers[0]["store_specific_stock_verified"] is False
+    assert len(offers) == 2
+    assert all(offer["store_flyer_association_verified"] is True for offer in offers)
+    assert all(offer["store_specific_stock_verified"] is False for offer in offers)
+def test_gps_accepts_generic_carrefour_name_with_exact_alfafar_address():
+    store = {
+        "name": "Carrefour",
+        "address": "Avenida de la Albufera, s/n, Alfafar, Valencia",
+    }
+    offers = fetch_carrefour_alfafar_offers(
+        "yogur griego", as_of=date(2027, 1, 1), store=store
+    )
+    assert len(offers) == 2
+
+
+def test_gps_rejects_carrefour_with_different_address():
+    store = {
+        "name": "Carrefour",
+        "address": "Avenida del Puerto, Valencia",
+    }
+    assert fetch_carrefour_alfafar_offers(
+        "yogur griego", as_of=date(2027, 1, 1), store=store
+    ) == []
