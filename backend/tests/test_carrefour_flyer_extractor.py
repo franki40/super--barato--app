@@ -5,8 +5,8 @@ from experiments.carrefour_flyer_alfafar import KIMBINO_FALLBACK_IMAGES, attach_
 
 class CarrefourFlyerExtractorTests(unittest.TestCase):
     def test_public_image_fallback_only_covers_reviewed_non_alcohol_pages(self):
-        self.assertIn(38, KIMBINO_FALLBACK_IMAGES)
-        self.assertIn(40, KIMBINO_FALLBACK_IMAGES)
+        for page in (6, 9, 11, 22, 38, 40):
+            self.assertIn(page, KIMBINO_FALLBACK_IMAGES)
         # No se incorpora OCR de las páginas de cerveza ni de devolución diferida.
         self.assertNotIn(42, KIMBINO_FALLBACK_IMAGES)
         self.assertNotIn(43, KIMBINO_FALLBACK_IMAGES)
