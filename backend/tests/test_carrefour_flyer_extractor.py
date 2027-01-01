@@ -132,6 +132,34 @@ class CarrefourFlyerExtractorTests(unittest.TestCase):
         self.assertEqual(offers[0]["price_per_unit"], 0.1579)
         self.assertEqual(offers[0]["price_per_unit_unit"], "unidad")
 
+    def test_rejects_card_with_multiple_products_and_prices(self):
+        html = """
+        <html><body>
+          <p>Productos y precios leídos automáticamente de la página 72 del folleto.</p>
+          <p>Paquete 500 hojas A4 SIMPL DIN A4 75 g</p>
+          <p>3,59 €</p>
+          <p>Cuaderno espiral A4 OXFORD 80 hojas 3,99 €</p>
+          <p>Mesa resina plegable 180x70x74 cm 29,99 €</p>
+          <p>Taladro sin cable TC-CD 18/35 Li Batería litio 49,90 €</p>
+          <a>Ver ficha e histórico →</a>
+        </body></html>
+        """
+        self.assertEqual(extract_page(html, 72, "https://example.test/page/72"), [])
+
+    def test_rejects_smartphone_card_with_nearby_accessory_prices(self):
+        html = """
+        <html><body>
+          <p>Productos y precios leídos automáticamente de la página 83 del folleto.</p>
+          <p>Smartphone Redmi Note 17 Pro 5G Cámara frontal 16 mpx Carga rápida 45W 359,00 €</p>
+          <p>Portátil Megabook Procesador Intel Core i5-1235U TECNO 579,00 €</p>
+          <p>Micro SD Verbatim 9,90 €</p>
+          <p>Disco duro Verbatim 95,00 €</p>
+          <p>Batería externa Cosmic 29,90 €</p>
+          <a>Ver ficha e histórico →</a>
+        </body></html>
+        """
+        self.assertEqual(extract_page(html, 83, "https://example.test/page/83"), [])
+
     def test_phone_network_generation_is_not_a_five_gram_pack(self):
         html = """
         <html><body>
