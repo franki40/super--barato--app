@@ -386,6 +386,24 @@ class CarrefourFlyerExtractorTests(unittest.TestCase):
         self.assertAlmostEqual(offers[0]["promotion"]["effective_unit_factor"], 0.65)
         self.assertEqual(diagnostics["promotion_count_attached"], 1)
 
+    def test_two_for_one_calculates_effective_price_for_same_item(self):
+        offers = [{
+            "product_name_candidate": "Caldo casero Gallina Blanca 1 L",
+            "price_eur": 3.60,
+            "price_per_unit": 3.60,
+            "price_per_unit_unit": "L",
+        }]
+        lines = [
+            {"text": "Caldo casero Gallina Blanca 1 L", "top": 340, "left": 100},
+            {"text": "2 x 1", "top": 365, "left": 120},
+        ]
+        attach_image_promotions(offers, lines)
+        self.assertEqual(offers[0]["promotion"]["type"], "2x1")
+        self.assertEqual(offers[0]["effective_price"], 1.80)
+        self.assertEqual(offers[0]["effective_price_per_unit"], 1.80)
+        self.assertEqual(offers[0]["promotion"]["effective_unit_factor"], 0.5)
+        self.assertTrue(offers[0]["effective_price_requires_basket"])
+
     def test_deferred_chequeahorro_is_not_an_immediate_discount(self):
         offers = [{
             "product_name_candidate": "Cerveza ALHAMBRA Tradicional Lata 33 cl",
