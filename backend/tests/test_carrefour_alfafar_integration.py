@@ -9,6 +9,7 @@ def test_alfafar_flyer_returns_only_supported_yogurt_offers():
     offers = fetch_carrefour_alfafar_offers("yogur griego", as_of=date(2027, 1, 1))
     assert {offer["name"] for offer in offers} == {
         "Yogur griego OIKOS 110 g Pack 4 unidades",
+        "Yogur griego Proteína DANONE 110 g Pack 4 unidades",
     }
 
 
