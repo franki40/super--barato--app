@@ -42,3 +42,5 @@ jobs:
           name: carrefour-alfafar-flyer
           path: carrefour-flyer-alfafar.json
           if-no-files-found: warn
+
+# Revalidación tras el cálculo del precio efectivo de promociones.
