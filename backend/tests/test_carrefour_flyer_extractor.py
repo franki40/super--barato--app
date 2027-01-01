@@ -11,6 +11,35 @@ class CarrefourFlyerExtractorTests(unittest.TestCase):
         self.assertNotIn(42, KIMBINO_FALLBACK_IMAGES)
         self.assertNotIn(43, KIMBINO_FALLBACK_IMAGES)
 
+
+    def test_rejects_html_block_with_multiple_products_and_ambiguous_prices(self):
+        html = """
+        <html><body>
+          <p>Productos y precios leídos automáticamente de la página 9 del folleto.</p>
+          <p>Naranja de mesa granel Carrefour El Mercado Categoría I</p>
+          <p>1,29 €</p>
+          <p>Pomelo Carrefour El Mercado</p>
+          <p>1,69 €</p>
+          <p>Mandarina Carrefour El Mercado Categoría I</p>
+          <p>En folleto 1,79 €</p>
+          <a>Ver ficha e histórico →</a>
+        </body></html>
+        """
+        # Una tarjeta con varios productos no permite asignar con seguridad
+        # el último precio al primer nombre detectado.
+        self.assertEqual(extract_page(html, 9, "https://example.test/page/9"), [])
+
+    def test_rejects_banana_block_when_artichoke_price_is_also_present(self):
+        html = """
+        <html><body>
+          <p>Productos y precios leídos automáticamente de la página 11 del folleto.</p>
+          <p>Plátano de Canarias Variedad Cavendish 1,99 €</p>
+          <p>Alcachofa Carrefour El Mercado 3,35 €</p>
+          <a>Ver ficha e histórico →</a>
+        </body></html>
+        """
+        self.assertEqual(extract_page(html, 11, "https://example.test/page/11"), [])
+
     def test_extracts_flyer_price_and_keeps_online_price_separate(self):
         html = """
         <html><body>
