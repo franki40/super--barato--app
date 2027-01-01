@@ -1,0 +1,20 @@
+name: Pruebas de Carrefour Alfafar
+
+on:
+  pull_request:
+    paths:
+      - "backend/app/buscador_supermercados/carrefour_alfafar.py"
+      - "backend/tests/test_carrefour_alfafar_integration.py"
+      - ".github/workflows/carrefour-alfafar-tests.yml"
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Ejecutar pruebas de Carrefour Alfafar
+        working-directory: backend
+        run: python -m unittest discover -s tests -p 'test_carrefour_alfafar_integration.py' -v
