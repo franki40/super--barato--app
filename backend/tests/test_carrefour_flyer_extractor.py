@@ -132,6 +132,34 @@ class CarrefourFlyerExtractorTests(unittest.TestCase):
         self.assertEqual(offers[0]["price_per_unit"], 0.1579)
         self.assertEqual(offers[0]["price_per_unit_unit"], "unidad")
 
+    def test_phone_network_generation_is_not_a_five_gram_pack(self):
+        html = """
+        <html><body>
+          <p>Productos y precios leídos automáticamente de la página 83 del folleto.</p>
+          <p>Smartphone Redmi Note 17 Pro 5G Cámara frontal 16 mpx Carga rápida 45W</p>
+          <p>29,90 €</p>
+          <a>Ver ficha e histórico →</a>
+        </body></html>
+        """
+        offers = extract_page(html, 83, "https://example.test/page/83")
+        self.assertEqual(len(offers), 1)
+        self.assertIsNone(offers[0]["unit_size"])
+        self.assertIsNone(offers[0]["price_per_unit"])
+
+    def test_paper_grammage_is_not_treated_as_food_weight(self):
+        html = """
+        <html><body>
+          <p>Productos y precios leídos automáticamente de la página 72 del folleto.</p>
+          <p>Paquete 500 hojas A4 SIMPL DIN A4 75 g</p>
+          <p>49,90 €</p>
+          <a>Ver ficha e histórico →</a>
+        </body></html>
+        """
+        offers = extract_page(html, 72, "https://example.test/page/72")
+        self.assertEqual(len(offers), 1)
+        self.assertIsNone(offers[0]["unit_size"])
+        self.assertIsNone(offers[0]["price_per_unit"])
+
     def test_ocr_letter_i_is_normalized_to_litre(self):
         html = """
         <html><body>
