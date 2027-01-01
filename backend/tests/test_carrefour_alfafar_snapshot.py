@@ -2,6 +2,7 @@ from datetime import date
 
 from app.buscador_supermercados import service
 from app.buscador_supermercados.carrefour_alfafar import fetch_carrefour_alfafar_offers
+from app.scrapers.base import ScrapedProduct
 
 
 class DummyScraper:
@@ -62,3 +63,38 @@ def test_live_search_includes_carrefour_snapshot_in_unit_price_comparison(monkey
     assert result["cheapest"]["price_per_unit"] == 3.0151
     assert result["cheapest"]["promotion_min_quantity"] == 3
     assert result["cheapest"]["store_specific_stock_verified"] is False
+
+
+class JamonScraper:
+    code = "mercadona"
+    display_name = "Mercadona"
+
+    def search(self, query):
+        return [
+            ScrapedProduct(
+                external_id="jamon-serrano-test",
+                name="Jamón serrano reserva",
+                price=4.99,
+                unit_size="0.5 kg",
+                price_per_unit=9.98,
+            )
+        ]
+
+    def close(self):
+        pass
+
+
+def test_jamon_serrano_search_uses_price_per_kg(monkeypatch):
+    monkeypatch.setattr(service, "SEARCHERS", (JamonScraper,))
+    monkeypatch.setattr(
+        service, "fetch_flyer_offers",
+        lambda *args, **kwargs: {"offers": []},
+    )
+    monkeypatch.setattr(service, "fetch_carrefour_alfafar_offers", lambda *args, **kwargs: [])
+
+    result = service.search_supermarkets("jamón serrano", postal_code="46910")
+
+    assert result["comparison_basis"] == "€/kg"
+    assert result["matches_found"] == 1
+    assert result["cheapest"]["name"] == "Jamón serrano reserva"
+    assert result["cheapest"]["price_per_unit"] == 9.98
