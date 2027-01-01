@@ -24,3 +24,20 @@ jobs:
       - name: Ejecutar pruebas de Carrefour Alfafar
         working-directory: backend
         run: python -m pytest tests/test_carrefour_alfafar_snapshot.py -q
+
+  live-api-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar API publicada en Render (solo lectura)
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 90 \
+            "https://superbarato-api.onrender.com/api/v1/live-cheapest?q=yogur%20griego&postal_code=46910" \
+            -o /tmp/live-response.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("/tmp/live-response.json").read_text())
+          print(json.dumps(data, ensure_ascii=False, indent=2))
+          print("\\nHTTP OK: respuesta JSON válida de la API publicada.")
+          PY
