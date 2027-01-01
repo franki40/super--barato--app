@@ -30,9 +30,15 @@ FLYER_ID = "8151-3x2"
 FLYER_IMAGE_ID = "8151"
 FLYER_PAGE_COUNT = 84
 FLYER_TEMPLATE = f"https://radarsuper.com/folletos/carrefour/{FLYER_ID}?pagina={{page}}"
-# Respaldo público Kimbino para páginas cuyo JPG no está disponible en RadarSuper.
-# Se limita a páginas alimentarias no alcohólicas revisadas visualmente.
+# Respaldo público Kimbino para contrastar páginas alimentarias con datos incompletos
+# o JPG no disponibles en RadarSuper. URLs revisadas visualmente.
 KIMBINO_FALLBACK_IMAGES = {
+    # Páginas revisadas para contrastar pesos/precios por kg y litro.
+    6: "https://eu.kimbicdn.com/es/data/2/100272/5.jpg?t=1798527884",
+    9: "https://eu.kimbicdn.com/es/data/2/100272/8.jpg?t=1798527884",
+    11: "https://eu.kimbicdn.com/es/data/2/100272/10.jpg?t=1798527884",
+    22: "https://eu.kimbicdn.com/es/data/2/100272/21.jpg?t=1798527884",
+    # Páginas adicionales cuyo JPG no está disponible en RadarSuper.
     38: "https://eu.kimbicdn.com/es/data/2/100272/37.jpg?t=1798527884",
     40: "https://eu.kimbicdn.com/es/data/2/100272/39.jpg?t=1798527884",
 }
