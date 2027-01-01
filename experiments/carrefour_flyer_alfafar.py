@@ -197,16 +197,25 @@ def extract_page(html: str, page_no: int, url: str) -> list[dict]:
         names = list(dict.fromkeys(candidates))
         if len(names) != 1:
             continue
-        prices = [m.group(1).replace(",", ".") for m in PRICE_RE.finditer(block_text)]
+        prices = [float(m.group(1).replace(",", ".")) for m in PRICE_RE.finditer(block_text)]
         if not prices:
             continue
         # El precio impreso en el folleto es el dato principal. El precio online
         # citado entre paréntesis se conserva aparte y nunca lo sustituye.
-        flyer_price = float(prices[-1])
         online_match = re.search(
-            r"Mismo precio que en tienda\s*\((\d{1,3}[,.]\d{2})\s*€",
+            r"Mismo precio que en tienda\\s*\\((\\d{1,3}[,.]\\d{2})\\s*€",
             block_text, re.I,
         )
+        if len(prices) == 1:
+            flyer_price = prices[0]
+        elif online_match and len(prices) == 2:
+            online_value = float(online_match.group(1).replace(",", "."))
+            flyer_candidates = [value for value in prices if abs(value-online_value) > 0.001]
+            flyer_price = flyer_candidates[0] if len(flyer_candidates) == 1 else prices[-1]
+        else:
+            # Una ficha con varios importes puede mezclar productos distintos.
+            # Sin asociación inequívoca nombre/precio, se descarta completa.
+            continue
         promo = None
         if re.search(r"\b3\s*[x×]\s*2\b", block_text, re.I):
             promo = {"type": "3x2", "minimum_quantity": 3, "discount_rule": "lowest_price_free", "effective_unit_factor": None}
