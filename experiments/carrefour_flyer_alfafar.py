@@ -11,6 +11,7 @@ from io import BytesIO
 import time
 import unicodedata
 from datetime import datetime
+from urllib.parse import urljoin, urlparse
 from pathlib import Path
 
 import requests
@@ -20,8 +21,9 @@ import pytesseract
 from pytesseract import Output
 
 POSTAL_CODE = "46910"
-# La ruta oficial /0001/folletos.e está enlazada desde la ficha de Alfafar,
-# pero no se ha verificado que "0001" sea el código interno de tienda.
+# La ficha oficial de Alfafar enlaza directamente con /0001/folletos.e.
+# Se verifica esa relación; el contenido del folleto sigue requiriendo JS y
+# no se puede confirmar automáticamente qué edición concreta carga la ruta.
 OFFICIAL_FLYER_ROUTE_ID = "0001"
 STORE_ADDRESS = "Avenida de la Albufera, s/n, 46910 Alfafar"
 STORE_PAGE = "https://www.carrefour.es/tiendas-carrefour/hipermercados/carrefour/alfafar_valencia.aspx"
@@ -480,20 +482,58 @@ def fetch_flyer_page_image(session: requests.Session, page_no: int) -> tuple[byt
     raise requests.RequestException("; ".join(errors))
 
 
+def verify_official_store_route(session: requests.Session) -> dict:
+    """Verifica que la ficha oficial de Alfafar enlaza con su ruta de folletos."""
+    try:
+        response = session.get(STORE_PAGE, timeout=18)
+        response.raise_for_status()
+        soup = BeautifulSoup(response.text, "html.parser")
+        links = [
+            anchor for anchor in soup.find_all("a", href=True)
+            if "ver los folletos disponibles" in anchor.get_text(" ", strip=True).casefold()
+        ]
+        linked_url = urljoin(response.url, links[0]["href"]) if len(links) == 1 else None
+        linked_path = urlparse(linked_url).path if linked_url else None
+        expected_path = f"/{OFFICIAL_FLYER_ROUTE_ID}/folletos.e"
+        return {
+            "store_page_http_status": response.status_code,
+            "linked_flyer_url": linked_url,
+            "linked_flyer_path": linked_path,
+            "expected_flyer_path": expected_path,
+            "route_link_verified": linked_path == expected_path,
+        }
+    except (requests.RequestException, IndexError) as exc:
+        return {
+            "route_link_verified": False,
+            "error_type": type(exc).__name__,
+            "error": str(exc)[:300],
+        }
+
+
 def probe_official_store_flyer(session: requests.Session) -> dict:
     """Comprueba la ruta pública oficial sin intentar sortear bloqueos."""
+    route_check = verify_official_store_route(session)
     try:
         response = session.get(OFFICIAL_STORE_FLYER_PAGE, timeout=18)
         return {
+            **route_check,
             "http_status": response.status_code,
             "final_url": response.url,
             "content_type": response.headers.get("content-type"),
             "javascript_app_shell": "doesn't work properly without JavaScript" in response.text
                 or "enable JavaScript" in response.text,
-            "accessible": response.ok,
+            "accessible": response.ok and not (
+                "doesn't work properly without JavaScript" in response.text
+                or "enable JavaScript" in response.text
+            ),
         }
     except requests.RequestException as exc:
-        return {"accessible": False, "error_type": type(exc).__name__, "error": str(exc)[:300]}
+        return {
+            **route_check,
+            "accessible": False,
+            "error_type": type(exc).__name__,
+            "error": str(exc)[:300],
+        }
 
 
 def main() -> None:
@@ -510,7 +550,8 @@ def main() -> None:
         "flyer_page": FLYER_TEMPLATE.format(page=1),
         "generated_at": datetime.now().astimezone().isoformat(),
         "expected_validity": "2026-12-29/2027-01-13",
-        "store_flyer_association": "third_party_store_listing_associates_current_national_flyer_but_official_store_flyer_identity_not_verified",
+        "official_store_route_verified": False,
+        "store_flyer_association": "official_store_page_route_verified_but_specific_flyer_identity_not_verified",
         "store_binding_verified": False,
         "stock_verified": False,
         "pages_read": 0,
@@ -520,16 +561,19 @@ def main() -> None:
         "promotion_ocr_diagnostics": [],
         "structured_offers": [],
         "policy": (
-            "Folleto público encontrado en directorios para Carrefour Alfafar; "
-            "Los precios del folleto son candidatos; no se confunden con precios "
-            "online ni se presume stock o precio final en caja. La ruta oficial " 
-            "de folletos de Alfafar se registra aparte; no se ha demostrado que " 
-            "este folleto concreto sea el que sirve esa ruta."
+            "La ficha oficial de Carrefour Alfafar enlaza con la ruta /0001/folletos.e. "
+            "El contenido de esa ruta no es accesible sin JavaScript, por lo que "
+            "no se confirma que el folleto externo analizado sea la edición servida "
+            "por Carrefour para esa tienda. Los precios siguen siendo candidatos; "
+            "no se confunden con precios online ni se presume stock."
         ),
     }
     session = requests.Session()
     session.headers.update(HEADERS)
     report["official_store_flyer_probe"] = probe_official_store_flyer(session)
+    report["official_store_route_verified"] = bool(
+        report["official_store_flyer_probe"].get("route_link_verified")
+    )
     try:
         for page_no in range(1, FLYER_PAGE_COUNT + 1):
             url = FLYER_TEMPLATE.format(page=page_no)
