@@ -40,4 +40,10 @@ jobs:
           data = json.loads(Path("/tmp/live-response.json").read_text())
           print(json.dumps(data, ensure_ascii=False, indent=2))
           print("\\nHTTP OK: respuesta JSON válida de la API publicada.")
+          targeted = json.loads(__import__("subprocess").check_output([
+              "curl", "--fail", "--silent", "--show-error", "--max-time", "90",
+              "https://superbarato-api.onrender.com/api/v1/live-cheapest?q=yogur%20griego%20proteina%20danone&postal_code=46910"
+          ]))
+          print("\\nBúsqueda dirigida a la oferta DANONE:")
+          print(json.dumps(targeted, ensure_ascii=False, indent=2))
           PY
