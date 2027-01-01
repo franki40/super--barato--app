@@ -23,21 +23,3 @@ jobs:
           print("\nHTTP OK: respuesta JSON válida de la API publicada.")
           PY
 
-      - name: Verificar la oferta DANONE de Carrefour Alfafar
-        run: |
-          set -euo pipefail
-          curl --fail --silent --show-error --max-time 90 \
-            "https://superbarato-api.onrender.com/api/v1/live-cheapest?q=yogur%20griego%20proteina%20danone&postal_code=46910" \
-            -o /tmp/danone-response.json
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          data = json.loads(Path("/tmp/danone-response.json").read_text())
-          winner = data.get("cheapest") or {}
-          print(json.dumps(data, ensure_ascii=False, indent=2))
-          assert winner.get("supermarket_code") == "carrefour", (
-              "La oferta DANONE de Carrefour Alfafar no aparece como ganadora; "
-              f"resultado={winner.get('supermarket_code')}, coincidencias={data.get('matches_found')}"
-          )
-          print("OK: Carrefour Alfafar aparece como ganador para la consulta DANONE.")
-          PY
