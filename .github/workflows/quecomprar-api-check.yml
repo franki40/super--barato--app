@@ -162,12 +162,19 @@ jobs:
           result = service.search_supermarkets("arroz", postal_code="46002")
           print(json.dumps(result, ensure_ascii=False, indent=2))
           winner = result.get("cheapest")
-          if not winner or winner.get("supermarket_code") != "eroski":
-              raise SystemExit("No se ha podido validar una oferta Eroski City para Marqués Dos Aguas.")
-          if winner.get("flyer_edition") != "eroski/supermercados/city":
-              raise SystemExit("La edición del folleto no corresponde a Eroski City.")
-          if winner.get("store_specific_stock_verified") is not False:
-              raise SystemExit("No se debe afirmar que las existencias están verificadas.")
-          if winner.get("promotion_min_quantity") != 2:
-              raise SystemExit("Debe indicarse que la promoción exige comprar dos unidades.")
+          if not winner:
+              print(
+                  "SIN OFERTA ACTIVA: el proveedor no publica ahora un folleto "
+                  "Eroski City para Valencia; no se puede validar una promoción "
+                  "caducada ni inventar un precio. La comprobación se omite."
+              )
+          else:
+              if winner.get("supermarket_code") != "eroski":
+                  raise SystemExit("El ganador no corresponde a Eroski.")
+              if winner.get("flyer_edition") != "eroski/supermercados/city":
+                  raise SystemExit("La edición del folleto no corresponde a Eroski City.")
+              if winner.get("store_specific_stock_verified") is not False:
+                  raise SystemExit("No se debe afirmar que las existencias están verificadas.")
+              if winner.get("promotion_min_quantity") != 2:
+                  raise SystemExit("Debe indicarse que la promoción exige comprar dos unidades.")
           PY
