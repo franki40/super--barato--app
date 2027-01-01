@@ -6,6 +6,7 @@ No se afirma stock. El snapshot caduca al terminar la vigencia del folleto.
 """
 from __future__ import annotations
 
+import unicodedata
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 from typing import Any
@@ -50,6 +51,14 @@ OFFERS: tuple[dict[str, Any], ...] = (
 )
 
 
+def _normalise_search_text(value: str) -> str:
+    """Compara términos ignorando mayúsculas y tildes."""
+    decomposed = unicodedata.normalize("NFKD", value.casefold())
+    return "".join(
+        char for char in decomposed if not unicodedata.combining(char)
+    )
+
+
 def fetch_carrefour_alfafar_offers(
     query: str,
     *,
@@ -74,12 +83,14 @@ def fetch_carrefour_alfafar_offers(
         if "albufera" not in address or "alfafar" not in address:
             return []
 
-    terms = [term for term in query.casefold().split() if term]
+    terms = [term for term in _normalise_search_text(query).split() if term]
     if not terms:
         return []
     results = []
     for offer in OFFERS:
-        searchable = f"{offer['name']} {offer.get('brand') or ''}".casefold()
+        searchable = _normalise_search_text(
+            f"{offer['name']} {offer.get('brand') or ''}"
+        )
         if not all(term in searchable for term in terms):
             continue
         factor = float(offer["promotion_factor"])
