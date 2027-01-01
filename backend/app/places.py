@@ -17,6 +17,11 @@ import httpx
 
 logger = logging.getLogger(__name__)
 
+
+class PlacesNotConfigured(RuntimeError):
+    """Compatibilidad con el endpoint; OpenStreetMap no requiere clave API."""
+
+
 _OVERPASS_URLS = (
     "https://overpass-api.de/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
