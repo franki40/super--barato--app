@@ -31,6 +31,15 @@ def test_carrefour_alfafar_snapshot_contains_only_verified_yogurt_offers():
     assert all(offer["store_specific_stock_verified"] is False for offer in offers)
 
 
+def test_carrefour_snapshot_search_ignores_accents_in_query():
+    offers = fetch_carrefour_alfafar_offers(
+        "yogur griego proteina danone", as_of=date(2027, 1, 1)
+    )
+
+    assert len(offers) == 1
+    assert offers[0]["brand"] == "DANONE"
+
+
 def test_carrefour_alfafar_snapshot_expires_after_flyer_validity():
     assert fetch_carrefour_alfafar_offers(
         "yogur griego", as_of=date(2027, 1, 14)
