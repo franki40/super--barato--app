@@ -1,0 +1,39 @@
+name: Extraer folleto público DIA Valencia 46001
+
+on:
+  pull_request:
+    paths:
+      - "experiments/dia_flyer_public_extractor_46001.py"
+      - ".github/workflows/dia-public-flyer-extractor.yml"
+  push:
+    branches:
+      - "experiment/dia-flyer-candidates"
+    paths:
+      - "experiments/dia_flyer_public_extractor_46001.py"
+      - ".github/workflows/dia-public-flyer-extractor.yml"
+  workflow_dispatch:
+
+jobs:
+  extract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar OCR y dependencias
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-spa
+          python -m pip install requests beautifulsoup4 Pillow pytesseract
+      - name: Extraer edición de Valencia y comprobar vigencia
+        run: python experiments/dia_flyer_public_extractor_46001.py
+      - name: Publicar informe
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dia-valencia-46001-flyer-report
+          path: dia-flyer-ocr-46001.json
+          if-no-files-found: warn
+          retention-days: 7
