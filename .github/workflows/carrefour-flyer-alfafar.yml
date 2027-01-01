@@ -1,6 +1,13 @@
 name: Experimento folleto Carrefour Alfafar
 
 on:
+  push:
+    branches:
+      - "experiment/carrefour-flyer-alfafar"
+    paths:
+      - "experiments/carrefour_flyer_alfafar.py"
+      - "backend/tests/test_carrefour_flyer_extractor.py"
+      - ".github/workflows/carrefour-flyer-alfafar.yml"
   pull_request:
     paths:
       - "experiments/carrefour_flyer_alfafar.py"
