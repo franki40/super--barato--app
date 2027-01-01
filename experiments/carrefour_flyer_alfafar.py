@@ -203,7 +203,7 @@ def extract_page(html: str, page_no: int, url: str) -> list[dict]:
         # El precio impreso en el folleto es el dato principal. El precio online
         # citado entre paréntesis se conserva aparte y nunca lo sustituye.
         online_match = re.search(
-            r"Mismo precio que en tienda\\s*\\((\\d{1,3}[,.]\\d{2})\\s*€",
+            r"Mismo precio que en tienda\s*\((\d{1,3}[,.]\d{2})\s*€",
             block_text, re.I,
         )
         if len(prices) == 1:
