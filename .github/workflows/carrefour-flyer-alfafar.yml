@@ -44,3 +44,5 @@ jobs:
           if-no-files-found: warn
 
 # Revalidación tras el cálculo del precio efectivo de promociones.
+
+# Reejecución de validación con las pruebas actualizadas.
