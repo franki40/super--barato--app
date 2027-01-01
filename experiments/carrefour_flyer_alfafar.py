@@ -78,6 +78,14 @@ def norm(value: str) -> str:
 
 
 def pack_unit(name: str, price: float, block: str) -> dict:
+    # Evitar convertir especificaciones técnicas o gramajes de papel en
+    # cantidades de alimento: "5G" en móviles y "75 g" en folios no son
+    # contenido neto comparable por kg.
+    name_norm = norm(name)
+    if re.search(r"\\b(?:smartphone|movil|telefono|redmi|iphone|galaxy)\\b", name_norm):
+        return {"unit_size": None, "price_per_unit": None, "price_per_unit_unit": None}
+    if re.search(r"\\b(?:folios?|papel|hojas?\\s+a4|din\\s*a4)\\b", name_norm):
+        return {"unit_size": None, "price_per_unit": None, "price_per_unit_unit": None}
     text = norm(name + " " + block)
     # OCR confunde a veces la L final de "1L" con una I mayúscula.
     text = re.sub(r"(?<=\d)i\b", "l", text)
