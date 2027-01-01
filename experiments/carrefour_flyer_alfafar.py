@@ -390,9 +390,9 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> dict:
 
         promotion = None
         if re.search(r"\b3\s*[x×]\s*2\b", promo_norm):
-            promotion = {"type": "3x2", "minimum_quantity": 3, "discount_rule": "lowest_price_free", "effective_unit_factor": None}
+            promotion = {"type": "3x2", "minimum_quantity": 3, "discount_rule": "lowest_price_free", "effective_unit_factor": 2 / 3}
         elif re.search(r"\b2\s*[x×]\s*1\b", promo_norm):
-            promotion = {"type": "2x1", "minimum_quantity": 2, "discount_rule": "lowest_price_free", "effective_unit_factor": None}
+            promotion = {"type": "2x1", "minimum_quantity": 2, "discount_rule": "lowest_price_free", "effective_unit_factor": 0.5}
         elif re.search(r"\bcomprando\s*3\b", promo_norm):
             # Algunos folletos no imprimen "3x2": expresan el precio total
             # de las tres unidades. Solo lo clasificamos como 3x2 si ese total
@@ -412,7 +412,7 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> dict:
                 if abs(candidate_factor - (2 / 3)) <= 0.035:
                     factor = 2 / 3
             if factor is not None:
-                promotion = {"type": "3x2", "minimum_quantity": 3, "discount_rule": "lowest_price_free", "effective_unit_factor": None}
+                promotion = {"type": "3x2", "minimum_quantity": 3, "discount_rule": "lowest_price_free", "effective_unit_factor": factor}
         else:
             second = re.search(r"(?:(?:2ª|2a|segunda))\s*unidad.{0,45}?(\d{1,2})\s*%", promo_norm)
             if second:
@@ -422,7 +422,7 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> dict:
                     "minimum_quantity": 2,
                     "discount_rule": "discount_on_lower_priced_second_unit",
                     "discount_percent": discount,
-                    "effective_unit_factor": None,
+                    "effective_unit_factor": 1 - discount / 200,
                 }
         if not promotion:
             record["status"] = "badge_context_has_no_supported_promotion"
@@ -431,9 +431,17 @@ def attach_image_promotions(offers: list[dict], ocr_lines: list[dict]) -> dict:
             continue
 
         used_promo_lines.add(promo_idx)
+        factor = promotion.get("effective_unit_factor")
         offer["promotion"] = promotion
-        offer["effective_price"] = None
-        offer["effective_price_per_unit"] = None
+        offer["effective_price"] = (
+            round(float(offer["price_eur"]) * factor, 2)
+            if factor is not None else None
+        )
+        base_unit_price = offer.get("price_per_unit")
+        offer["effective_price_per_unit"] = (
+            round(float(base_unit_price) * factor, 4)
+            if factor is not None and base_unit_price is not None else None
+        )
         offer["effective_price_requires_basket"] = True
         offer["promotion_evidence"] = promo_text[:500]
         offer["promotion_source"] = "flyer_image_ocr"
