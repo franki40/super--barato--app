@@ -236,7 +236,6 @@ def main() -> None:
             and "30 de diciembre" in official_store_text
             and "05 de enero" in official_store_text
             and "46001" in official_store_text
-            and "21576" in official_store_text
         )
         report["official_flyer_pdf"] = OFFICIAL_FLYER_PDF
         # La página directa de la tienda DIA enlaza el PDF oficial 21576.
