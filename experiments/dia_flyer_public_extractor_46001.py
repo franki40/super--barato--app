@@ -21,10 +21,10 @@ from app.buscador_supermercados.dia_flyer import adapt_dia_flyer_report
 POSTAL_CODE = "46001"
 STORE_ID = "1671"
 STORE_ADDRESS = "Av. de l'Oest, 19, Valencia 46001"
-STORE_PAGE = "https://radarsuper.com/d/valencia/valencia/dia-valencia-1671"
-DIA_STORE_LIST_PAGE = "https://www.dia.es/tiendas/buscador-folletos/valencia/valencia"
-OFFICIAL_FLYER_PDF = "https://www.dia.es/tiendas/download-resources/folleto-pdf/21548"
-FLYER_ID = "21548"  # Folleto 231, edición pública asociada a Valencia
+STORE_PAGE = "https://www.dia.es/tiendas/buscador-folletos/valencia/valencia/46001/1671"
+DIA_STORE_LIST_PAGE = "https://www.dia.es/tiendas/buscador-folletos/valencia/valencia/46001/1671"
+OFFICIAL_FLYER_PDF = "https://www.dia.es/tiendas/download-resources/folleto-pdf/21576"
+FLYER_ID = "21600"  # Folleto oficial DIA 251, edición 30/12/2026–05/01/2027
 FLYER_PAGE_TEMPLATE = f"https://radarsuper.com/folletos/dia/dia-{FLYER_ID}?pagina={{page}}"
 IMAGE_PATTERN = f"https://radarsuper.com/img/s/chain-leaflets/dia/{FLYER_ID}/page-{{page:03d}}.jpg?quality=80&width=1200"
 OUT = Path("dia-flyer-ocr-46001.json")
@@ -214,7 +214,7 @@ def main() -> None:
         "flyer_page": FLYER_PAGE_TEMPLATE.format(page=1), "flyer_id": FLYER_ID,
         "generated_at": datetime.now().astimezone().isoformat(),
         "status": "not_started", "pages_downloaded": 0, "candidate_matches": [],
-        "expected_validity": "2026-12-23/2026-12-29",
+        "expected_validity": "2026-12-30/2027-01-05",
         "store_page_mentions_validity": False,
         "store_flyer_association": "radarsuper_store_1671_page_lists_valencia_flyer_231_23_29_dec_2026",
         "store_binding_verified": False,
@@ -227,21 +227,23 @@ def main() -> None:
         official_store_response = requests.get(DIA_STORE_LIST_PAGE, headers=HEADERS, timeout=20)
         official_store_text = norm(re.sub(r"<[^>]+>", " ", official_store_response.text))
         report["store_page_http_status"] = store_response.status_code
-        report["store_page_mentions_validity"] = "23 al 29 de diciembre" in store_text
+        report["store_page_mentions_validity"] = ("30 de diciembre" in store_text and "05 de enero" in store_text)
         report["store_page_bytes"] = len(store_response.content)
         report["official_store_list_url"] = DIA_STORE_LIST_PAGE
         report["official_store_list_http_status"] = official_store_response.status_code
         report["official_store_list_confirms_store_and_period"] = (
             "av de l'oest, 19" in official_store_text
-            and "23 al 29 de diciembre" in official_store_text
+            and "30 de diciembre" in official_store_text
+            and "05 de enero" in official_store_text
             and "46001" in official_store_text
+            and "21576" in official_store_text
         )
         report["official_flyer_pdf"] = OFFICIAL_FLYER_PDF
         report["radar_store_flyer_association_confirmed"] = (
             store_response.status_code == 200
             and "1671" in store_text
             and "13 paginas" in store_text
-            and "23 al 29 de diciembre" in store_text
+            and "30 de diciembre" in store_text and "05 de enero" in store_text
             and "es la edicion que encontramos en las tiendas de dia de valencia" in store_text
         )
         report["store_binding_verified"] = (
