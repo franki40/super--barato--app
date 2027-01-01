@@ -1,9 +1,56 @@
 import unittest
 
-from experiments.carrefour_flyer_alfafar import KIMBINO_FALLBACK_IMAGES, attach_image_promotions, extract_page
+from experiments.carrefour_flyer_alfafar import (
+    KIMBINO_FALLBACK_IMAGES,
+    attach_image_promotions,
+    extract_page,
+    verify_official_store_route,
+)
 
 
 class CarrefourFlyerExtractorTests(unittest.TestCase):
+
+    def test_official_alfafar_store_page_links_to_its_flyer_route(self):
+        class FakeResponse:
+            status_code = 200
+            url = "https://www.carrefour.es/tiendas-carrefour/hipermercados/carrefour/alfafar_valencia.aspx"
+            text = """
+                <html><body>
+                  <a href="/0001/folletos.e">Ver los folletos disponibles</a>
+                </body></html>
+            """
+            def raise_for_status(self):
+                return None
+
+        class FakeSession:
+            def get(self, url, timeout):
+                self.requested_url = url
+                return FakeResponse()
+
+        result = verify_official_store_route(FakeSession())
+        self.assertTrue(result["route_link_verified"])
+        self.assertEqual(result["linked_flyer_path"], "/0001/folletos.e")
+        self.assertEqual(result["expected_flyer_path"], "/0001/folletos.e")
+
+    def test_official_alfafar_store_page_rejects_different_flyer_route(self):
+        class FakeResponse:
+            status_code = 200
+            url = "https://www.carrefour.es/tiendas-carrefour/hipermercados/carrefour/alfafar_valencia.aspx"
+            text = """
+                <html><body>
+                  <a href="/9999/folletos.e">Ver los folletos disponibles</a>
+                </body></html>
+            """
+            def raise_for_status(self):
+                return None
+
+        class FakeSession:
+            def get(self, url, timeout):
+                return FakeResponse()
+
+        result = verify_official_store_route(FakeSession())
+        self.assertFalse(result["route_link_verified"])
+        self.assertEqual(result["linked_flyer_path"], "/9999/folletos.e")
     def test_public_image_fallback_only_covers_reviewed_non_alcohol_pages(self):
         for page in (6, 9, 11, 22, 38, 40):
             self.assertIn(page, KIMBINO_FALLBACK_IMAGES)
