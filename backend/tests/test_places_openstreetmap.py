@@ -27,7 +27,31 @@ def test_find_chains_uses_openstreetmap_nodes_and_way_centers(monkeypatch):
     assert found["lidl"].name == "Lidl"
 
 
-def test_find_chains_returns_empty_if_overpass_unavailable(monkeypatch):
+def test_overpass_tries_next_global_endpoint_after_failure(monkeypatch):
+    calls = []
+
+    class Response:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"elements": [{"type": "node", "lat": 39.47, "lon": -0.38}]}
+
+    def fake_post(url, **kwargs):
+        calls.append(url)
+        if len(calls) == 1:
+            raise OSError("network unavailable")
+        return Response()
+
+    monkeypatch.setattr(places.httpx, "post", fake_post)
+    places._query_overpass.cache_clear()
+    result = places._query_overpass(39.47, -0.38, 5000, 123456)
+    assert result == [{"type": "node", "lat": 39.47, "lon": -0.38}]
+    assert calls == list(places._OVERPASS_URLS[:2])
+    places._query_overpass.cache_clear()
+
+
+def test_find_chains_returns_empty_if_all_overpass_endpoints_unavailable(monkeypatch):
     def fail(*args):
         raise RuntimeError("offline")
     monkeypatch.setattr(places, "_nearby_elements", fail)
