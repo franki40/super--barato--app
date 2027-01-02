@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  syntax:
+  syntax-and-tests:
     runs-on: ubuntu-latest
     steps:
       - name: Descargar el código
@@ -17,5 +17,11 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Instalar dependencias de pruebas
+        run: python -m pip install httpx pytest
       - name: Comprobar sintaxis del backend
         run: python -m compileall -q backend/app
+      - name: Ejecutar pruebas de localización GPS
+        env:
+          PYTHONPATH: backend
+        run: python -m pytest -q backend/tests/test_places_openstreetmap.py
