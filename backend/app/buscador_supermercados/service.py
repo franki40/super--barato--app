@@ -27,9 +27,25 @@ def _normalise(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", value).strip()
 
 
+
+def _canonical_query(query: str) -> str:
+    """Normaliza sinónimos y tamaños para buscar productos equivalentes.
+
+    "Pata jamón serrano 8kg" debe consultar el catálogo como "jamon serrano":
+    los catálogos suelen indexar el tipo de producto, no la expresión "pata",
+    y el tamaño no debe impedir comparar formatos por €/kg.
+    """
+    terms = _normalise(query).split()
+    if not terms:
+        return query
+    if "jamon" in terms and "serrano" in terms:
+        return " ".join(term for term in terms if term not in {"pata", "pieza", "kg", "kilo", "kilos"} and not re.fullmatch(r"\\d+(?:[.,]\\d+)?(?:kg|kilo|kilos|g)?", term))
+    return query
+
+
 def _expected_unit(query: str) -> str | None:
     """Unidad común de referencia para categorías cuyo formato está verificado."""
-    first = _normalise(query).split()
+    first = _normalise(_canonical_query(query)).split()
     if not first:
         return None
     category = first[0]
@@ -65,7 +81,7 @@ def _unit_is_verified(supermarket_code: str, unit_size: str | None, expected_uni
 
 def _is_relevant(query: str, product_name: str) -> bool:
     """Exige que el producto principal coincida, no solo que mencione un ingrediente."""
-    query_terms = _normalise(query).split()
+    query_terms = _normalise(_canonical_query(query)).split()
     name_terms = _normalise(product_name).split()
     if not query_terms or not name_terms:
         return False
@@ -171,6 +187,7 @@ def search_supermarkets(
 ) -> dict[str, Any]:
     """Consulta fuentes en paralelo y devuelve solo el producto ganador."""
     cleaned = " ".join(query.split()) if isinstance(query, str) else ""
+    search_query = _canonical_query(cleaned)
     if len(cleaned) < 2:
         raise ValueError("Escribe al menos dos caracteres para buscar un producto.")
     if len(cleaned) > 100:
@@ -201,7 +218,7 @@ def search_supermarkets(
             else searcher_type()
         )
         try:
-            return scraper.code, scraper.display_name, scraper.search(cleaned)
+            return scraper.code, scraper.display_name, scraper.search(search_query)
         finally:
             scraper.close()
 
