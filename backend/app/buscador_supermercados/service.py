@@ -39,7 +39,7 @@ def _canonical_query(query: str) -> str:
     if not terms:
         return query
     if "jamon" in terms and "serrano" in terms:
-        return " ".join(term for term in terms if term not in {"pata", "pieza", "kg", "kilo", "kilos"} and not re.fullmatch(r"\\d+(?:[.,]\\d+)?(?:kg|kilo|kilos|g)?", term))
+        return " ".join(term for term in terms if term not in {"pata", "pieza", "kg", "kilo", "kilos"} and not re.fullmatch(r"\d+(?:[.,]\d+)?(?:kg|kilo|kilos|g)?", term))
     return query
 
 
