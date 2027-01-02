@@ -21,7 +21,10 @@ object RetrofitClient {
         val client = OkHttpClient.Builder()
             .addInterceptor(logging)
             .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
+            // La búsqueda GPS consulta mapas y varios catálogos externos en vivo.
+            // 15 s cortaba la petición antes de completar los servidores alternativos.
+            .readTimeout(60, TimeUnit.SECONDS)
+            .callTimeout(75, TimeUnit.SECONDS)
             .build()
 
         Retrofit.Builder()
