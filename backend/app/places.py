@@ -22,9 +22,13 @@ class PlacesNotConfigured(RuntimeError):
     """Compatibilidad con el endpoint; OpenStreetMap no requiere clave API."""
 
 
+# Instancias globales públicas. Private.coffee permite uso en aplicaciones;
+# maps.mail.ru y dresel.systems sirven como alternativas si una instancia cae.
+# Se evita depender de overpass-api.de, que puede no ser accesible desde Render.
 _OVERPASS_URLS = (
-    "https://overpass-api.de/api/interpreter",
-    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+    "https://ovp.dresel.systems/api/interpreter",
 )
 CHAIN_SEARCH_TERMS: dict[str, str] = {
     "mercadona": "Mercadona",
@@ -63,8 +67,6 @@ def _norm(value: str) -> str:
 
 def _chain_for(tags: dict[str, str]) -> str | None:
     values = [_norm(str(tags.get(k, ""))) for k in ("brand", "name", "operator")]
-    joined = " | ".join(v for v in values if v)
-    # Match chain names in brand/name/operator, not generic supermarkets.
     aliases = {
         "mercadona": ("mercadona",),
         "carrefour": ("carrefour",),
@@ -92,25 +94,27 @@ def _address(tags: dict[str, str]) -> str | None:
 def _query_overpass(lat_rounded: float, lon_rounded: float, radius_m: int, cache_bucket: int):
     # cache_bucket changes every 10 minutes to keep public-service traffic modest.
     query = (
-        "[out:json][timeout:20];("
+        "[out:json][timeout:15];("
         f'node["shop"~"supermarket|convenience"](around:{radius_m},{lat_rounded},{lon_rounded});'
         f'way["shop"~"supermarket|convenience"](around:{radius_m},{lat_rounded},{lon_rounded});'
         f'relation["shop"~"supermarket|convenience"](around:{radius_m},{lat_rounded},{lon_rounded});'
         ");out center tags;"
     )
     last_error = None
+    timeout = httpx.Timeout(18.0, connect=6.0)
     for endpoint in _OVERPASS_URLS:
         try:
             response = httpx.post(
-                endpoint, data={"data": query}, timeout=25.0,
-                headers={"User-Agent": "SuperBarato/1.0 (public supermarket locator)"},
+                endpoint, data={"data": query}, timeout=timeout,
+                headers={"User-Agent": "SuperBarato/1.0 (supermarket locator; contact: support@superbarato.app)"},
             )
             response.raise_for_status()
-            return response.json().get("elements", [])
+            payload = response.json()
+            return payload.get("elements", [])
         except Exception as exc:  # noqa: BLE001
             last_error = exc
             logger.warning("Overpass endpoint %s no disponible: %s", endpoint, exc)
-    raise RuntimeError(f"No se pudo consultar OpenStreetMap/Overpass: {last_error}")
+    raise RuntimeError(f"No se pudo consultar ninguna instancia OpenStreetMap/Overpass: {last_error}")
 
 
 def _nearby_elements(lat: float, lon: float, radius_km: float):
