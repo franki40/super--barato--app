@@ -101,7 +101,7 @@ def _query_overpass(lat_rounded: float, lon_rounded: float, radius_m: int, cache
         ");out center tags;"
     )
     last_error = None
-    timeout = httpx.Timeout(18.0, connect=6.0)
+    timeout = httpx.Timeout(8.0, connect=3.0)
     for endpoint in _OVERPASS_URLS:
         try:
             response = httpx.post(
